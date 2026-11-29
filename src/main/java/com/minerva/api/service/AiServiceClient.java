@@ -4,6 +4,8 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -11,8 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
-import tools.jackson.core.JacksonException;
+import com.minerva.api.dto.RagDtos;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,14 +36,15 @@ public class AiServiceClient {
     public AiServiceClient(
             ObjectMapper objectMapper,
             @Value("${app.ai.service.base-url}") String baseUrl,
-            @Value("${app.ai.service.api-key}") String apiKey) {
+            @Value("${app.ai.service.api-key}") String apiKey,
+            @Value("${app.ai.service.read-timeout:900s}") Duration readTimeout) {
         this.baseUrl = baseUrl;
         this.objectMapper = objectMapper;
         var factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(10))
                         .build());
-        factory.setReadTimeout(Duration.ofSeconds(300));
+        factory.setReadTimeout(readTimeout);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("X-AI-Service-Key", apiKey)
@@ -95,6 +103,64 @@ public class AiServiceClient {
         } catch (RestClientException exception) {
             throw new AiServiceUnavailableException(
                     "Could not consult Minerva metrics assistant.", exception);
+        }
+    }
+
+    public RagDtos.Ingestion ingestDocument(MultipartFile file) {
+        try {
+            ByteArrayResource resource = new ByteArrayResource(file.getBytes()) {
+                @Override
+                public String getFilename() {
+                    return file.getOriginalFilename();
+                }
+            };
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", resource);
+            RagDtos.Ingestion response = restClient.post()
+                    .uri("/v1/rag/documents/ingest")
+                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                    .body(body)
+                    .retrieve()
+                    .body(RagDtos.Ingestion.class);
+            if (response == null
+                    || response.chunks() == null
+                    || response.model() == null) {
+                throw new AiServiceUnavailableException(
+                        "AI-Service devolvió una respuesta RAG inválida.");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            logRequestFailure("POST", "/v1/rag/documents/ingest", exception);
+            throw new AiServiceUnavailableException(
+                    "No se pudo procesar el documento para RAG.", exception);
+        } catch (java.io.IOException exception) {
+            throw new IllegalArgumentException(
+                    "No se pudo leer el archivo para RAG.", exception);
+        }
+    }
+
+    public RagDtos.Embedding embed(String text) {
+        return embed(List.of(text));
+    }
+
+    public RagDtos.Embedding embed(List<String> texts) {
+        try {
+            RagDtos.Embedding response = restClient.post()
+                    .uri("/v1/rag/embeddings")
+                    .body(Map.of("texts", texts))
+                    .retrieve()
+                    .body(RagDtos.Embedding.class);
+            if (response == null
+                    || response.embeddings() == null
+                    || response.embeddings().size() != texts.size()) {
+                throw new AiServiceUnavailableException(
+                        "AI-Service devolvió un embedding inválido.");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            logRequestFailure("POST", "/v1/rag/embeddings", exception);
+            throw new AiServiceUnavailableException(
+                    "No se pudo generar el embedding de búsqueda.", exception);
         }
     }
 

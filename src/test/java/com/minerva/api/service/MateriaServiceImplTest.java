@@ -66,6 +66,9 @@ class MateriaServiceImplTest {
     @Mock
     private ConceptoRepository conceptoRepository;
 
+    @Mock
+    private RagKnowledgeService ragKnowledgeService;
+
     @InjectMocks
     private MateriaServiceImpl materiaService;
 
@@ -74,7 +77,7 @@ class MateriaServiceImplTest {
         MateriaDTO dto = MateriaDTO.builder()
             .id("MAT-001")
             .nombre("Matemáticas")
-            .prefijo("MATE")
+            .prefijo("MATE1")
             .planEstudioId(null)
             .build();
 
@@ -95,11 +98,53 @@ class MateriaServiceImplTest {
     }
 
     @Test
+    void saveMateria_shouldRejectDuplicateNombre() {
+        MateriaDTO dto = MateriaDTO.builder()
+            .id("MAT-DUP-NOMBRE")
+            .nombre("Matemáticas")
+            .prefijo("MAT1")
+            .build();
+
+        when(materiaRepository.existsById("MAT-DUP-NOMBRE")).thenReturn(false);
+        when(materiaRepository.existsByNombreIgnoreCaseAndPlantelIdIsNull("Matemáticas"))
+            .thenReturn(true);
+
+        IllegalArgumentException error = assertThrows(
+            IllegalArgumentException.class,
+            () -> materiaService.saveMateria(dto, null));
+
+        assertTrue(error.getMessage().contains("nombre"));
+        verify(materiaRepository, never()).save(any(Materia.class));
+    }
+
+    @Test
+    void saveMateria_shouldRejectDuplicatePrefijoFinal() {
+        MateriaDTO dto = MateriaDTO.builder()
+            .id("MAT-DUP-PREF")
+            .nombre("Álgebra")
+            .prefijo("ALG1")
+            .build();
+
+        when(materiaRepository.existsById("MAT-DUP-PREF")).thenReturn(false);
+        when(materiaRepository.existsByNombreIgnoreCaseAndPlantelIdIsNull("Álgebra"))
+            .thenReturn(false);
+        when(materiaRepository.existsByPrefijoIgnoreCaseAndPlantelIdIsNull("ALG1"))
+            .thenReturn(true);
+
+        IllegalArgumentException error = assertThrows(
+            IllegalArgumentException.class,
+            () -> materiaService.saveMateria(dto, null));
+
+        assertTrue(error.getMessage().contains("prefijo"));
+        verify(materiaRepository, never()).save(any(Materia.class));
+    }
+
+    @Test
     void saveMateria_shouldPersistNestedUnidadesTemasYConceptos() {
         MateriaDTO dto = MateriaDTO.builder()
             .id("MAT-002")
             .nombre("Historia")
-            .prefijo("HIST")
+            .prefijo("HIST1")
             .planEstudioId(null)
             .unidades(List.of(
                 UnidadDTO.builder()
@@ -318,7 +363,7 @@ class MateriaServiceImplTest {
     @Test
     void saveMateria_shouldAcceptMaximumLengths() {
         String nombre = "N".repeat(255);
-        String prefijo = "P".repeat(255);
+        String prefijo = "P1";
         MateriaDTO dto = MateriaDTO.builder()
             .id("MAT-LIMIT")
             .nombre(nombre)

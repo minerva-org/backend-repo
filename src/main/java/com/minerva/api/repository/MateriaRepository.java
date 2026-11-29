@@ -23,6 +23,19 @@ public interface MateriaRepository extends JpaRepository<Materia, String> {
 
     boolean existsByNombreIgnoreCase(String materia);
 
+    boolean existsByPrefijoIgnoreCaseAndPlantelIdIsNull(String prefijo);
+
+    boolean existsByPrefijoIgnoreCaseAndPlantelId(String prefijo, Long plantelId);
+
+    boolean existsByPrefijoIgnoreCaseAndPlantelIdIsNullAndIdNot(
+            String prefijo,
+            String id);
+
+    boolean existsByPrefijoIgnoreCaseAndPlantelIdAndIdNot(
+            String prefijo,
+            Long plantelId,
+            String id);
+
     boolean existsByNombreIgnoreCaseAndPlantelIdAndIdNot(String nombre, Long plantelId, String id);
 
     Optional<Materia> findByPlantelIdAndMateriaBaseId(Long plantelId, String materiaBaseId);

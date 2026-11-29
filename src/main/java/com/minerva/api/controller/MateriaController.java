@@ -54,6 +54,30 @@ public class MateriaController {
         return materiaExtractionService.extract(file, usuario);
     }
 
+    @PostMapping(value = "/extract/tareas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<JsonNode> startExtractMateria(
+            @RequestPart("file") MultipartFile file,
+            @AuthenticationPrincipal User usuario) {
+        return ResponseEntity.accepted()
+                .body(materiaExtractionService.startExtraction(file, usuario));
+    }
+
+    @GetMapping("/extract/tareas/{tareaId}")
+    public ResponseEntity<JsonNode> getExtractMateriaTask(
+            @PathVariable String tareaId,
+            @AuthenticationPrincipal User usuario) {
+        return ResponseEntity.ok(
+                materiaExtractionService.getExtractionTask(tareaId));
+    }
+
+    @DeleteMapping("/extract/tareas/{tareaId}")
+    public ResponseEntity<Void> cancelExtractMateriaTask(
+            @PathVariable String tareaId,
+            @AuthenticationPrincipal User usuario) {
+        materiaExtractionService.cancelExtractionTask(tareaId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping
     public ResponseEntity<MateriaDTO> saveMateria(
             @RequestBody MateriaDTO materiaDTO,

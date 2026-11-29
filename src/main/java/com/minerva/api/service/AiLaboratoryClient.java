@@ -35,11 +35,12 @@ public class AiLaboratoryClient {
     public AiLaboratoryClient(
             ObjectMapper objectMapper,
             @Value("${app.ai.service.base-url}") String baseUrl,
-            @Value("${app.ai.service.api-key}") String apiKey) {
+            @Value("${app.ai.service.api-key}") String apiKey,
+            @Value("${app.ai.service.read-timeout:900s}") Duration readTimeout) {
         this.objectMapper = objectMapper;
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10)).build());
-        factory.setReadTimeout(Duration.ofSeconds(240));
+        factory.setReadTimeout(readTimeout);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("X-AI-Service-Key", apiKey)
@@ -66,6 +67,66 @@ public class AiLaboratoryClient {
         parts.add("file", file.getResource());
         return forward(restClient.post().uri("/documents/extract")
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(parts));
+    }
+
+    public JsonNode createDocumentExtractionTask(MultipartFile file) {
+        var parts = new LinkedMultiValueMap<String, Object>();
+        parts.add("file", file.getResource());
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/v1/tareas/document-extract")
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(parts)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null
+                    || response.get("tareaId") == null
+                    || !response.get("tareaId").isString()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "AI-Service no devolvio una tarea valida.");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo iniciar la extraccion en AI-Service.",
+                    exception);
+        }
+    }
+
+    public JsonNode getTask(String tareaId) {
+        try {
+            JsonNode response = restClient.get()
+                    .uri("/v1/tareas/{id}", tareaId)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null || !response.isObject()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "AI-Service devolvio un estado invalido.");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo consultar la tarea de extraccion.",
+                    exception);
+        }
+    }
+
+    public void deleteTask(String tareaId) {
+        try {
+            restClient.delete()
+                    .uri("/v1/tareas/{id}", tareaId)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo cancelar la tarea de extraccion.",
+                    exception);
+        }
     }
 
     private ResponseEntity<JsonNode> forward(RestClient.RequestHeadersSpec<?> request) {

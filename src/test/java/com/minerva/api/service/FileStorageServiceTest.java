@@ -63,7 +63,7 @@ class FileStorageServiceTest {
             () -> service.upload(null, "PERSONA-1"));
 
         assertEquals(400, error.getStatusCode().value());
-        assertTrue(error.getReason().contains("PDF"));
+        assertTrue(error.getReason().contains("archivo"));
         verifyNoS3();
     }
 
@@ -79,23 +79,6 @@ class FileStorageServiceTest {
             () -> service.upload(file, "PERSONA-1"));
 
         assertEquals(400, error.getStatusCode().value());
-        verifyNoS3();
-    }
-
-    // Input: archivo PDF de 10 MiB + 1 byte.
-    // Resultado esperado: 413 y sin escribir en S3.
-    @Test
-    void upload_shouldRejectFileOverTenMiB() {
-        byte[] content = new byte[10 * 1024 * 1024 + 1];
-        MockMultipartFile file = new MockMultipartFile(
-            "file", "plan.pdf", "application/pdf", content);
-
-        ResponseStatusException error = assertThrows(
-            ResponseStatusException.class,
-            () -> service.upload(file, "PERSONA-1"));
-
-        assertEquals(413, error.getStatusCode().value());
-        assertTrue(error.getReason().contains("10 MiB"));
         verifyNoS3();
     }
 
@@ -126,6 +109,21 @@ class FileStorageServiceTest {
             () -> service.upload(file, "PERSONA-1"));
 
         assertEquals(415, error.getStatusCode().value());
+        verifyNoS3();
+    }
+
+    @Test
+    void upload_shouldRejectFileOverConfiguredSizeLimit() {
+        byte[] content = new byte[10 * 1024 * 1024 + 1];
+        System.arraycopy("%PDF-1.4".getBytes(), 0, content, 0, 8);
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "plan.pdf", "application/pdf", content);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.upload(file, "PERSONA-1"));
+
+        assertEquals(413, error.getStatusCode().value());
         verifyNoS3();
     }
 

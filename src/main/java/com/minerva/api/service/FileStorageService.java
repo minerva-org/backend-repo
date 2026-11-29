@@ -77,15 +77,19 @@ public class FileStorageService {
 
     public FileDTO upload(MultipartFile file, String uploadedBy) {
         if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un archivo PDF.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un archivo.");
         }
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw new ResponseStatusException(HttpStatusCode.valueOf(413), "El tamaño máximo permitido es 10 MiB.");
+            throw new ResponseStatusException(
+                    HttpStatusCode.valueOf(413),
+                    "El tamaño máximo permitido es 10 MiB.");
         }
 
-        String originalName = file.getOriginalFilename() == null ? "document.pdf" : file.getOriginalFilename();
-        if (!originalName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Solo se permiten archivos PDF.");
+        String originalName = file.getOriginalFilename();
+        if (originalName == null || originalName.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El archivo debe tener un nombre.");
         }
 
         final byte[] content;
@@ -94,9 +98,8 @@ public class FileStorageService {
         } catch (java.io.IOException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer el archivo.");
         }
-        if (!hasPdfSignature(content)) {
-            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El contenido no parece ser un PDF válido.");
-        }
+        DocumentFormat format =
+                validateAndResolveFormat(originalName, file.getContentType(), content);
 
         String checksum = sha256Hex(content);
         Optional<Documento> documentoExistente =
@@ -110,7 +113,7 @@ public class FileStorageService {
         }
 
         UUID fileId = UUID.randomUUID();
-        String objectKey = documentsPrefix + fileId + ".pdf";
+        String objectKey = documentsPrefix + fileId + format.extension();
         String encodedName = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(originalName.getBytes(StandardCharsets.UTF_8));
 
@@ -119,7 +122,7 @@ public class FileStorageService {
                     PutObjectRequest.builder()
                             .bucket(bucket)
                             .key(objectKey)
-                            .contentType("application/pdf")
+                            .contentType(format.contentType())
                             .metadata(Map.of(ORIGINAL_FILENAME_METADATA, encodedName))
                             .build(),
                     RequestBody.fromBytes(content));
@@ -134,14 +137,14 @@ public class FileStorageService {
                     null,
                     objectKey,
                     originalName,
-                    "application/pdf",
+                    format.contentType(),
                     content.length,
                     checksum,
                     uploadedBy,
                     null));
             return new FileDTO(UUID.fromString(documentoGuardado.id()),
                     originalName,
-                    "application/pdf",
+                    format.contentType(),
                     content.length);
         } catch (RuntimeException exception) {
             // por si falla la BD, no dejamos el archivo huérfano en S3
@@ -356,6 +359,101 @@ public class FileStorageService {
         return filename.isBlank() ? "document.pdf" : filename;
     }
 
+    private static DocumentFormat validateAndResolveFormat(
+            String filename,
+            String declaredMime,
+            byte[] content) {
+        String extension = extensionOf(filename);
+        DocumentFormat format = DocumentFormat.fromExtension(extension);
+        if (declaredMime != null
+                && !declaredMime.isBlank()
+                && !declaredMime.equalsIgnoreCase("application/octet-stream")
+                && !declaredMime.equalsIgnoreCase(format.contentType())) {
+            throw formatMismatch();
+        }
+
+        switch (extension) {
+            case ".pdf" -> {
+                if (!hasPdfSignature(content)) {
+                    throw formatMismatch();
+                }
+            }
+            case ".docx" -> validateOfficeContent(content, "wordprocessingml");
+            case ".pptx" -> validateOfficeContent(content, "presentationml");
+            case ".xlsx" -> validateOfficeContent(content, "spreadsheetml");
+            default -> validateTextContent(content);
+        }
+        return format;
+    }
+
+    private static void validateOfficeContent(byte[] content, String officeMarker) {
+        if (!hasZipSignature(content)) {
+            throw formatMismatch();
+        }
+        try (var zip = new java.util.zip.ZipInputStream(
+                new java.io.ByteArrayInputStream(content))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if ("[Content_Types].xml".equals(entry.getName())) {
+                    String types = new String(
+                            zip.readAllBytes(),
+                            StandardCharsets.UTF_8);
+                    if (!types.contains(officeMarker)) {
+                        throw formatMismatch();
+                    }
+                    return;
+                }
+            }
+        } catch (java.io.IOException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "No se pudo validar el archivo Office.",
+                    exception);
+        }
+        throw formatMismatch();
+    }
+
+    private static void validateTextContent(byte[] content) {
+        for (byte value : content) {
+            if (value == 0) {
+                throw formatMismatch();
+            }
+        }
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(content));
+        } catch (java.nio.charset.CharacterCodingException exception) {
+            throw formatMismatch();
+        }
+    }
+
+    private static String extensionOf(String filename) {
+        int index = filename.lastIndexOf('.');
+        if (index < 0 || index == filename.length() - 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "El archivo no tiene una extensión soportada.");
+        }
+        return filename.substring(index).toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasZipSignature(byte[] content) {
+        return content.length >= 4
+                && content[0] == 0x50
+                && content[1] == 0x4b
+                && (content[2] == 0x03
+                    || content[2] == 0x05
+                    || content[2] == 0x07);
+    }
+
+    private static ResponseStatusException formatMismatch() {
+        return new ResponseStatusException(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "El contenido real no coincide con el tipo de archivo declarado.");
+    }
+
     private static boolean hasPdfSignature(byte[] content) {
         if (content.length < PDF_SIGNATURE.length) {
             return false;
@@ -366,6 +464,31 @@ public class FileStorageService {
             }
         }
         return true;
+    }
+
+    private record DocumentFormat(String extension, String contentType) {
+        static DocumentFormat fromExtension(String extension) {
+            return switch (extension) {
+                case ".pdf" -> new DocumentFormat(extension, "application/pdf");
+                case ".docx" -> new DocumentFormat(
+                        extension,
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+                case ".pptx" -> new DocumentFormat(
+                        extension,
+                        "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+                case ".xlsx" -> new DocumentFormat(
+                        extension,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                case ".txt" -> new DocumentFormat(extension, "text/plain");
+                case ".md" -> new DocumentFormat(extension, "text/markdown");
+                case ".json" -> new DocumentFormat(extension, "application/json");
+                case ".csv" -> new DocumentFormat(extension, "text/csv");
+                case ".log" -> new DocumentFormat(extension, "text/plain");
+                default -> throw new ResponseStatusException(
+                        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        "Formato de archivo no soportado.");
+            };
+        }
     }
 
     private static String decodeFileName(String encodedName, String fallbackName) {

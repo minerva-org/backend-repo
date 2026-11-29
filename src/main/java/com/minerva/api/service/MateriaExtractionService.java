@@ -100,6 +100,20 @@ public class MateriaExtractionService {
         return response;
     }
 
+    public JsonNode startExtraction(MultipartFile file, User usuario) {
+        validarRol(usuario);
+        validarPdf(file);
+        return aiLaboratoryClient.createDocumentExtractionTask(file);
+    }
+
+    public JsonNode getExtractionTask(String tareaId) {
+        return aiLaboratoryClient.getTask(tareaId);
+    }
+
+    public void cancelExtractionTask(String tareaId) {
+        aiLaboratoryClient.deleteTask(tareaId);
+    }
+
     private void validarRol(User usuario) {
         if (usuario == null) {
             throw new ResponseStatusException(

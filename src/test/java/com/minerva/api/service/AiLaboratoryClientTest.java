@@ -44,7 +44,9 @@ class AiLaboratoryClientTest {
         });
         server.start();
         client = new AiLaboratoryClient(mapper,
-                "http://127.0.0.1:" + server.getAddress().getPort(), "test-internal-key");
+                "http://127.0.0.1:" + server.getAddress().getPort(),
+                "test-internal-key",
+                java.time.Duration.ofSeconds(240));
     }
 
     @AfterEach

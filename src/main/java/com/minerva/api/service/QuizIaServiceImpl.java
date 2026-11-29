@@ -30,6 +30,7 @@ public class QuizIaServiceImpl implements QuizIaService {
     private final PersonaRepository personaRepository;
     private final CurriculoGrupoService curriculoGrupoService;
     private final AiServiceClient aiServiceClient;
+    private final RagKnowledgeService ragKnowledgeService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -63,6 +64,14 @@ public class QuizIaServiceImpl implements QuizIaService {
         CurriculoGrupoDTO curriculo =
                 curriculoGrupoService.findByGrupoId(grupoId);
         datos.set("arbol", objectMapper.valueToTree(curriculo));
+        datos.set(
+                "contextoRag",
+                objectMapper.valueToTree(
+                        ragKnowledgeService.search(grupoId, prompt).stream()
+                                .map(result -> java.util.Map.of(
+                                        "source", result.documentoNombre(),
+                                        "text", result.texto()))
+                                .toList()));
 
         ObjectNode taskRequest = objectMapper.createObjectNode();
         taskRequest.put("tipo", "QUIZ_GENERATE");

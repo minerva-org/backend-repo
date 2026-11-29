@@ -39,6 +39,7 @@ public class GrupoFuenteServiceImpl implements GrupoFuenteService {
     private final DocumentoRepository documentoRepository;
     private final FuentesGrupoRepository fuentesGrupoRepository;
     private final FileStorageService fileStorageService;
+    private final RagKnowledgeService ragKnowledgeService;
 
     @Override
     @Transactional
@@ -79,6 +80,7 @@ public class GrupoFuenteServiceImpl implements GrupoFuenteService {
             asociacion.setGrupo(grupo);
             fuentesGrupoRepository.save(asociacion);
         }
+        ragKnowledgeService.ingest(grupo.getId(), documento.getId(), file);
 
         return Mapper.toDTO(documento);
     }
@@ -101,6 +103,7 @@ public class GrupoFuenteServiceImpl implements GrupoFuenteService {
         if (!fuentesGrupoRepository.existsById(id)) {
             throw new EntityNotFoundException("La fuente no está asociada al grupo.");
         }
+        ragKnowledgeService.delete(grupo.getId(), documentoId);
         fuentesGrupoRepository.deleteById(id);
     }
 

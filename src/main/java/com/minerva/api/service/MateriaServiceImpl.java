@@ -44,6 +44,7 @@ public class MateriaServiceImpl implements MateriaService{
     private final TemaRepository temaRepository;
     private final ConceptoRepository conceptoRepository;
     private final DocumentoRepository documentoRepository;
+    private final RagKnowledgeService ragKnowledgeService;
 
     private String nextId() {
         return UUID.randomUUID().toString();
@@ -132,6 +133,38 @@ public class MateriaServiceImpl implements MateriaService{
             return materiaRepository.existsByNombreIgnoreCaseAndPlantelIdIsNullAndIdNot(nombre, materiaId);
         }
         return materiaRepository.existsByNombreIgnoreCaseAndPlantelIdAndIdNot(nombre, plantelId, materiaId);
+    }
+
+    private boolean existsByPrefijoInScope(String prefijo, Long plantelId) {
+        if (plantelId == null) {
+            return materiaRepository.existsByPrefijoIgnoreCaseAndPlantelIdIsNull(prefijo);
+        }
+        return materiaRepository.existsByPrefijoIgnoreCaseAndPlantelId(
+                prefijo,
+                plantelId);
+    }
+
+    private boolean existsByPrefijoInScopeAndIdNot(
+            String prefijo,
+            Long plantelId,
+            String materiaId) {
+        if (plantelId == null) {
+            return materiaRepository
+                    .existsByPrefijoIgnoreCaseAndPlantelIdIsNullAndIdNot(
+                            prefijo,
+                            materiaId);
+        }
+        return materiaRepository.existsByPrefijoIgnoreCaseAndPlantelIdAndIdNot(
+                prefijo,
+                plantelId,
+                materiaId);
+    }
+
+    private void validarPrefijoMateria(String prefijo) {
+        if (prefijo == null || !prefijo.matches("^[A-Za-z]{1,4}\\d$")) {
+            throw new IllegalArgumentException(
+                    "El prefijo debe tener hasta 4 letras seguidas de un número.");
+        }
     }
 
     private Documento resolverDocumentoMateria(String documentoMateriaId) {
@@ -296,6 +329,10 @@ public class MateriaServiceImpl implements MateriaService{
             throw new IllegalArgumentException("El nombre es obligatorio");
         }
         String nombre = materiaDTO.getNombre().trim();
+        String prefijo = materiaDTO.getPrefijo() == null
+                ? ""
+                : materiaDTO.getPrefijo().trim().toUpperCase();
+        validarPrefijoMateria(prefijo);
 
         if (usuario != null) {
             Roles rol = RolAutorizacion.obtenerRol(usuario);
@@ -322,6 +359,10 @@ public class MateriaServiceImpl implements MateriaService{
         if (existsByNombreInScope(nombre, plantelId)) {
             throw new IllegalArgumentException("Ya existe una materia con ese nombre");
         }
+        if (existsByPrefijoInScope(prefijo, materiaDTO.getPlantelId())) {
+            throw new IllegalArgumentException(
+                    "Ya existe una materia con el prefijo " + prefijo);
+        }
         if (materiaDTO.getPlantelId() != null && !plantelRepository.existsById(materiaDTO.getPlantelId())) {
             throw new EntityNotFoundException("Plantel no encontrado con el id: " + materiaDTO.getPlantelId());
         }
@@ -337,7 +378,7 @@ public class MateriaServiceImpl implements MateriaService{
         Materia materia = new Materia();
         materia.setId(materiaDTO.getId());
         materia.setNombre(nombre);
-        materia.setPrefijo(materiaDTO.getPrefijo());
+        materia.setPrefijo(prefijo);
         materia.setPlanEstudio(planEstudio);
         materia.setPlantelId(materiaDTO.getPlantelId());
         materia.setMateriaBaseId(materiaDTO.getMateriaBaseId());
@@ -346,7 +387,11 @@ public class MateriaServiceImpl implements MateriaService{
 
         Materia materiaGuardada = materiaRepository.save(materia);
         persistNestedHierarchy(materiaGuardada, materiaDTO.getUnidades());
-        return toMateriaDetailDto(materiaGuardada);
+        MateriaDTO result = toMateriaDetailDto(materiaGuardada);
+        ragKnowledgeService.ingestCurriculum(
+                result,
+                materiaDTO.getDocumentoMateriaId());
+        return result;
     }
 
     @Override
@@ -411,10 +456,8 @@ public class MateriaServiceImpl implements MateriaService{
         }
 
         if (materiaDTO.getPrefijo() != null) {
-            String prefijo = materiaDTO.getPrefijo().trim();
-            if (prefijo.isEmpty()) {
-                throw new IllegalArgumentException("El prefijo no puede estar vacío");
-            }
+            String prefijo = materiaDTO.getPrefijo().trim().toUpperCase();
+            validarPrefijoMateria(prefijo);
             materiaObjetivo.setPrefijo(prefijo);
         }
 
@@ -438,9 +481,34 @@ public class MateriaServiceImpl implements MateriaService{
             materiaObjetivo.setActivo(materiaDTO.getActivo());
         }
 
+        String nombreDestino = materiaObjetivo.getNombre();
+        if (nombreDestino == null || nombreDestino.isBlank()) {
+            throw new IllegalArgumentException("El nombre no puede estar vacío");
+        }
+        String prefijoDestino = materiaObjetivo.getPrefijo();
+        validarPrefijoMateria(prefijoDestino);
+        if (existsByNombreInScopeAndIdNot(
+                nombreDestino,
+                materiaObjetivo.getPlantelId(),
+                materiaObjetivo.getId())) {
+            throw new IllegalArgumentException(
+                    "Ya existe una materia con ese nombre");
+        }
+        if (existsByPrefijoInScopeAndIdNot(
+                prefijoDestino,
+                materiaObjetivo.getPlantelId(),
+                materiaObjetivo.getId())) {
+            throw new IllegalArgumentException(
+                    "Ya existe una materia con el prefijo " + prefijoDestino);
+        }
+
         Materia materiaActualizada = materiaRepository.save(materiaObjetivo);
         persistNestedHierarchy(materiaActualizada, materiaDTO.getUnidades());
-        return toMateriaDetailDto(materiaActualizada);
+        MateriaDTO result = toMateriaDetailDto(materiaActualizada);
+        ragKnowledgeService.ingestCurriculum(
+                result,
+                materiaDTO.getDocumentoMateriaId());
+        return result;
     }
 
     @Override
