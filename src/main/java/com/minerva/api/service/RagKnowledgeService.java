@@ -1,9 +1,12 @@
 package com.minerva.api.service;
 
+import static com.minerva.api.service.VectorSupport.literal;
+import static com.minerva.api.service.VectorSupport.validateDimensions;
+
 import java.util.List;
 import java.util.ArrayList;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.time.Instant;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -11,21 +14,29 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.minerva.api.dto.RagDtos;
+import com.minerva.api.model.ExtraccionDocumento;
+import com.minerva.api.model.ExtraccionDocumentoId;
+import com.minerva.api.repository.ExtraccionDocumentoRepository;
 import com.minerva.api.dto.MateriaDTO;
 import com.minerva.api.dto.UnidadDTO;
 import com.minerva.api.dto.TemaDTO;
 import com.minerva.api.dto.ConceptoDTO;
 
 import lombok.RequiredArgsConstructor;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
 public class RagKnowledgeService {
-    private static final int EMBEDDING_DIMENSIONS = 768;
     private static final int DEFAULT_TOP_K = 5;
+    private static final String SOURCE_RAG_PROCESS = "FUENTE_GRUPO_RAG";
+    private static final String SOURCE_RAG_PROMPT_VERSION = "v1";
 
     private final AiServiceClient aiServiceClient;
     private final JdbcTemplate jdbcTemplate;
+    private final ExtraccionDocumentoRepository extraccionDocumentoRepository;
+    private final ObjectMapper objectMapper;
 
     private record CurriculumVectorNode(
             String tipoNodo,
@@ -35,8 +46,74 @@ public class RagKnowledgeService {
     }
 
     @Transactional
-    public int ingest(String grupoId, String documentoId, MultipartFile file) {
+    public int ingest(
+            String grupoId,
+            String documentoId,
+            String checksumSha256,
+            MultipartFile file) {
+        ExtraccionDocumentoId cacheId =
+                cacheId(checksumSha256);
+        RagDtos.Ingestion ingestion =
+                extraccionDocumentoRepository.findById(cacheId)
+                        .map(cache -> readCachedIngestion(cache))
+                        .orElseGet(() -> createAndCacheIngestion(
+                                checksumSha256,
+                                file));
+        return replaceKnowledge(grupoId, documentoId, ingestion);
+    }
+
+    private RagDtos.Ingestion createAndCacheIngestion(
+            String checksumSha256,
+            MultipartFile file) {
+        if (file == null) {
+            throw new IllegalArgumentException(
+                    "Se requiere el archivo para crear la extracción cacheada.");
+        }
         RagDtos.Ingestion ingestion = aiServiceClient.ingestDocument(file);
+        try {
+            ExtraccionDocumento cache = new ExtraccionDocumento();
+            cache.setId(cacheId(checksumSha256));
+            cache.setModelo(ingestion.model());
+            cache.setResultadoJson(
+                    objectMapper.writeValueAsString(ingestion));
+            cache.setCaracterCount(ingestion.characterCount());
+            Instant now = Instant.now();
+            cache.setCreadoEn(now);
+            cache.setActualizadoEn(now);
+            extraccionDocumentoRepository.save(cache);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException(
+                    "No se pudo persistir la extracción RAG.",
+                    exception);
+        }
+        return ingestion;
+    }
+
+    private RagDtos.Ingestion readCachedIngestion(
+            ExtraccionDocumento cache) {
+        try {
+            return objectMapper.readValue(
+                    cache.getResultadoJson(),
+                    RagDtos.Ingestion.class);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException(
+                    "La extracción RAG cacheada contiene JSON inválido.",
+                    exception);
+        }
+    }
+
+    private ExtraccionDocumentoId cacheId(String checksumSha256) {
+        ExtraccionDocumentoId id = new ExtraccionDocumentoId();
+        id.setChecksumSha256(checksumSha256);
+        id.setTipoProceso(SOURCE_RAG_PROCESS);
+        id.setPromptVersion(SOURCE_RAG_PROMPT_VERSION);
+        return id;
+    }
+
+    private int replaceKnowledge(
+            String grupoId,
+            String documentoId,
+            RagDtos.Ingestion ingestion) {
         jdbcTemplate.update(
                 "DELETE FROM conocimiento_grupo WHERE id_grupo = ? AND id_documento = ?",
                 grupoId,
@@ -56,7 +133,7 @@ public class RagKnowledgeService {
                     documentoId,
                     chunk.index(),
                     chunk.text(),
-                    vectorLiteral(chunk.embedding()),
+                    literal(chunk.embedding()),
                     ingestion.model());
         }
         return ingestion.chunks().size();
@@ -147,7 +224,7 @@ public class RagKnowledgeService {
                         node.nodoId(),
                         node.ruta(),
                         node.texto(),
-                        vectorLiteral(embedding),
+                        literal(embedding),
                         model);
                 inserted++;
             }
@@ -173,7 +250,7 @@ public class RagKnowledgeService {
         }
         List<Double> vector = aiServiceClient.embed(query).embeddings().getFirst();
         validateDimensions(vector);
-        String literal = vectorLiteral(vector);
+        String literal = literal(vector);
 
         return jdbcTemplate.query(
                 """
@@ -195,18 +272,5 @@ public class RagKnowledgeService {
                 grupoId,
                 literal,
                 topK);
-    }
-
-    private static void validateDimensions(List<Double> embedding) {
-        if (embedding == null || embedding.size() != EMBEDDING_DIMENSIONS) {
-            throw new IllegalStateException(
-                    "La dimensión del embedding no coincide con el índice VECTOR(768).");
-        }
-    }
-
-    private static String vectorLiteral(List<Double> vector) {
-        return vector.stream()
-                .map(Object::toString)
-                .collect(Collectors.joining(",", "[", "]"));
     }
 }

@@ -1,6 +1,5 @@
 package com.minerva.api.service;
 
-import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,9 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.User.Roles;
-import com.minerva.api.model.Documento;
 import com.minerva.api.model.Grupo;
 import com.minerva.api.model.Persona;
+import com.minerva.api.dto.RagDtos;
 import com.minerva.api.repository.FuentesGrupoRepository;
 import com.minerva.api.repository.GrupoRepository;
 import com.minerva.api.repository.PersonaRepository;
@@ -31,8 +30,8 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
     private final GrupoRepository grupoRepository;
     private final PersonaRepository personaRepository;
     private final FuentesGrupoRepository fuentesGrupoRepository;
-    private final FileStorageService fileStorageService;
     private final AiServiceClient aiServiceClient;
+    private final CurriculumEvidenceRetriever evidenceRetriever;
     private final ObjectMapper objectMapper;
 
     @Value("${app.curriculo.mock-enabled:false}")
@@ -94,10 +93,18 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
                         ? "conservadora"
                         : text(request, "modoFusion"));
 
+        ArrayNode curriculumMatches = taskData.putArray("correlacionesRag");
+        for (RagDtos.CurriculumMatch match : retrieveEvidence(grupoId, request.get("arbol"))) {
+            curriculumMatches.add(objectMapper.valueToTree(match));
+        }
+        java.util.logging.Logger
+                .getLogger(CurriculoIaServiceImpl.class.getName())
+                .log(java.util.logging.Level.INFO,
+                        "CORRELACIONES_BACKEND: grupoId={0}, candidatos={1}",
+                        new Object[]{grupoId, curriculumMatches.size()});
+
         ArrayNode taskSources = taskData.putArray("fuentes");
         ArrayNode processedSources = taskData.putArray("fuentesProcesadas");
-        ArrayNode files = taskData.putArray("archivos");
-
         JsonNode processed = request.get("fuentesProcesadas");
         if (processed != null && processed.isArray()) {
             for (JsonNode item : processed) {
@@ -107,12 +114,17 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
 
         JsonNode sources = request.get("fuentes");
         if (sources != null && sources.isArray()) {
+            java.util.Set<String> emittedSourceIds =
+                    new java.util.LinkedHashSet<>();
             for (JsonNode source : sources) {
                 String documentoId = text(source, "documentoId");
                 if (documentoId.isBlank()) {
                     continue;
                 }
                 if (containsSource(processed, documentoId)) {
+                    continue;
+                }
+                if (!emittedSourceIds.add(documentoId)) {
                     continue;
                 }
 
@@ -126,23 +138,7 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
                             "Una fuente no pertenece al grupo.");
                 }
 
-                Documento documento = fuentesGrupoRepository
-                        .findByGrupoIdOrderByDocumentoCreatedAtDesc(grupoId)
-                        .stream()
-                        .map(fuente -> fuente.getDocumento())
-                        .filter(item -> documentoId.equals(item.getId()))
-                        .findFirst()
-                        .orElseThrow(() -> new EntityNotFoundException(
-                                "Fuente no encontrada."));
-
                 taskSources.add(source);
-                FileStorageService.StoredFile stored =
-                        fileStorageService.download(
-                                java.util.UUID.fromString(documentoId));
-                ObjectNode file = files.addObject();
-                file.put("nombre", stored.fileName());
-                file.put("contenidoBase64",
-                        Base64.getEncoder().encodeToString(stored.content()));
             }
         }
 
@@ -357,6 +353,26 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
         item.put("origen", "ia");
         item.put("revisionEstado", "pendiente_revision");
         return concept;
+    }
+
+    private java.util.List<RagDtos.CurriculumMatch> retrieveEvidence(
+            String grupoId,
+            JsonNode tree) {
+        try {
+            return evidenceRetriever.retrieve(grupoId, tree);
+        } catch (AiServiceClient.AiServiceUnavailableException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            java.util.logging.Logger.getLogger(CurriculoIaServiceImpl.class.getName())
+                    .log(java.util.logging.Level.SEVERE,
+                            "RECUPERACION_ERROR: grupoId=" + grupoId
+                                    + ", tipoError=" + exception.getClass().getSimpleName()
+                                    + ", detalle=" + exception.getMessage(),
+                            exception);
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "No pudimos preparar las fuentes para analizarlas. Intenta de nuevo en unos minutos.");
+        }
     }
 
     private void validarPermisoGeneracion(Grupo grupo, Persona persona) {

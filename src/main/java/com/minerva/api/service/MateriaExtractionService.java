@@ -1,15 +1,15 @@
 package com.minerva.api.service;
 
+import static com.minerva.api.service.HashSupport.sha256Hex;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,10 +30,12 @@ import java.time.Instant;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class MateriaExtractionService {
     private static final String PROCESS_MATERIA_PLAN = "MATERIA_PLAN";
+    private static final String EXTRACTION_TASK_TYPE = "EXTRACCION_MATERIA";
     private static final String PROMPT_VERSION = "v1";
     private static final Logger LOGGER =
             Logger.getLogger(MateriaExtractionService.class.getName());
@@ -49,6 +51,8 @@ public class MateriaExtractionService {
     private final Map<String, String> taskChecksums =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, JsonNode> cachedTaskResults =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> inFlightTaskIds =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, JsonNode> extractionCache =
             new LinkedHashMap<>(CACHE_LIMIT, 0.75f, true) {
@@ -68,45 +72,14 @@ public class MateriaExtractionService {
         this.objectMapper = objectMapper;
     }
 
-    MateriaExtractionService(AiLaboratoryClient aiLaboratoryClient) {
-        this(aiLaboratoryClient, null, new ObjectMapper());
-    }
-
     public ResponseEntity<JsonNode> extract(MultipartFile file, User usuario) {
         validarRol(usuario);
         byte[] content = validarPdf(file);
         String checksum = sha256Hex(content);
 
-        synchronized (extractionCache) {
-            JsonNode cached = extractionCache.get(checksum);
-            if (cached != null) {
-                LOGGER.log(Level.INFO,
-                        "Extraccion reutilizada por checksum: checksum={0}, rol={1}",
-                        new Object[]{checksumPrefix(checksum), RolAutorizacion.obtenerRol(usuario)});
-                return ResponseEntity.ok(cached);
-            }
-        }
-
-        ExtraccionDocumentoId cacheId = cacheId(checksum);
-        var persisted = extraccionDocumentoRepository == null
-                ? java.util.Optional.<ExtraccionDocumento>empty()
-                : extraccionDocumentoRepository.findById(cacheId);
-        if (persisted.isPresent()) {
-            try {
-                JsonNode cached = objectMapper.readTree(
-                        persisted.get().getResultadoJson());
-                synchronized (extractionCache) {
-                    extractionCache.put(checksum, cached);
-                }
-                LOGGER.log(Level.INFO,
-                        "Extraccion reutilizada desde pgvector-cache: checksum={0}",
-                        checksumPrefix(checksum));
-                return ResponseEntity.ok(cached);
-            } catch (tools.jackson.core.JacksonException exception) {
-                throw new IllegalStateException(
-                        "La cache persistida contiene JSON invalido.",
-                        exception);
-            }
+        Optional<JsonNode> cached = findCachedExtraction(checksum);
+        if (cached.isPresent()) {
+            return ResponseEntity.ok(cached.get());
         }
 
         LOGGER.log(Level.INFO,
@@ -152,80 +125,156 @@ public class MateriaExtractionService {
         byte[] content = validarPdf(file);
         String checksum = sha256Hex(content);
 
-        synchronized (extractionCache) {
-            JsonNode cached = extractionCache.get(checksum);
-            if (cached != null) {
-                JsonNode taskResponse = objectMapper.createObjectNode();
-                String tareaId = registerCachedTask(checksum, cached);
-                ((tools.jackson.databind.node.ObjectNode) taskResponse)
-                        .put("tareaId", tareaId);
-                return taskResponse;
-            }
+        Optional<JsonNode> cached = findCachedExtraction(checksum);
+        if (cached.isPresent()) {
+            return taskIdResponse(registerCachedTask(checksum, cached.get()));
         }
 
-        ExtraccionDocumentoId cacheId = cacheId(checksum);
-        var persisted = extraccionDocumentoRepository == null
-                ? java.util.Optional.<ExtraccionDocumento>empty()
-                : extraccionDocumentoRepository.findById(cacheId);
-        if (persisted.isPresent()) {
-            try {
-                JsonNode cached = objectMapper.readTree(
-                        persisted.get().getResultadoJson());
-                synchronized (extractionCache) {
-                    extractionCache.put(checksum, cached);
-                }
-                JsonNode taskResponse = objectMapper.createObjectNode();
-                String tareaId = registerCachedTask(checksum, cached);
-                ((tools.jackson.databind.node.ObjectNode) taskResponse)
-                        .put("tareaId", tareaId);
-                return taskResponse;
-            } catch (tools.jackson.core.JacksonException exception) {
-                throw new IllegalStateException(
-                        "La cache persistida contiene JSON invalido.",
-                        exception);
+        synchronized (inFlightTaskIds) {
+            String existingTaskId = inFlightTaskIds.get(checksum);
+            if (existingTaskId != null) {
+                LOGGER.log(Level.INFO,
+                        "Extraccion ya en curso reutilizada: checksum={0}, tareaId={1}",
+                        new Object[]{checksumPrefix(checksum), existingTaskId});
+                return taskIdResponse(existingTaskId);
             }
+
+            JsonNode response =
+                    aiLaboratoryClient.createDocumentExtractionTask(file);
+            JsonNode tareaIdNode = response.get("tareaId");
+            if (tareaIdNode != null && tareaIdNode.isTextual()) {
+                String tareaId = tareaIdNode.asText();
+                taskChecksums.put(tareaId, checksum);
+                inFlightTaskIds.put(checksum, tareaId);
+            }
+            return response;
         }
-        JsonNode response =
-                aiLaboratoryClient.createDocumentExtractionTask(file);
-        JsonNode tareaIdNode = response.get("tareaId");
-        if (tareaIdNode != null && tareaIdNode.isTextual()) {
-            taskChecksums.put(tareaIdNode.asText(), checksum);
-        }
-        return response;
     }
 
     public JsonNode getExtractionTask(String tareaId) {
         JsonNode cachedResult = cachedTaskResults.get(tareaId);
         if (cachedResult != null) {
-            JsonNode status = objectMapper.createObjectNode();
-            ((tools.jackson.databind.node.ObjectNode) status)
-                    .put("tareaId", tareaId)
-                    .put("tipo", "EXTRACCION_MATERIA")
-                    .put("estado", "COMPLETADA")
-                    .put("progreso", "Extraccion reutilizada")
-                    .putNull("error")
-                    .set("resultado", cachedResult.deepCopy());
-            return status;
+            return cachedStatus(tareaId, cachedResult);
         }
         JsonNode status = aiLaboratoryClient.getTask(tareaId);
-        if (status != null
-                && "COMPLETADA".equals(status.path("estado").asText())) {
-            String checksum = taskChecksums.remove(tareaId);
-            if (checksum != null
-                    && status.path("resultado").isObject()) {
-                guardarExtraccionPersistida(
-                        checksum,
-                        status.path("resultado"));
-            }
+        if (status == null) {
+            return null;
         }
+        String state = status.path("estado").asText();
+        boolean completed = "COMPLETADA".equals(state);
+        if (!completed && !"ERROR".equals(state)) {
+            return status;
+        }
+        String checksum = releaseTask(tareaId);
+        if (!completed
+                || checksum == null
+                || !status.path("resultado").isObject()) {
+            return status;
+        }
+        return persistCompleted(tareaId, checksum, status);
+    }
+
+    /** Valida y guarda una extracción terminada; si falla, devuelve un estado de error. */
+    private JsonNode persistCompleted(
+            String tareaId,
+            String checksum,
+            JsonNode status) {
+        JsonNode result = status.path("resultado");
+        List<String> errors = validateTree(result);
+        if (!errors.isEmpty()) {
+            LOGGER.log(Level.WARNING,
+                    "Extraccion sin jerarquia valida: checksum={0}, errores={1}",
+                    new Object[]{checksumPrefix(checksum), errors});
+            return failedStatus(tareaId,
+                    "La extraccion no produjo una jerarquia valida",
+                    String.join(" | ", errors));
+        }
+        try {
+            guardarExtraccionPersistida(checksum, result);
+        } catch (RuntimeException exception) {
+            LOGGER.log(Level.SEVERE,
+                    "No se pudo persistir la extraccion: checksum="
+                            + checksumPrefix(checksum),
+                    exception);
+            return failedStatus(tareaId,
+                    "No se pudo persistir la extraccion",
+                    "La extraccion termino, pero no pudo guardarse.");
+        }
+        cachedTaskResults.put(tareaId, result);
         return status;
     }
 
     public void cancelExtractionTask(String tareaId) {
-        if (cachedTaskResults.remove(tareaId) != null) {
-            return;
+        boolean wasCached = cachedTaskResults.remove(tareaId) != null;
+        releaseTask(tareaId);
+        if (!wasCached) {
+            aiLaboratoryClient.deleteTask(tareaId);
         }
-        aiLaboratoryClient.deleteTask(tareaId);
+    }
+
+    /** Olvida el seguimiento de una tarea y devuelve el checksum que tenía asociado. */
+    private String releaseTask(String tareaId) {
+        String checksum = taskChecksums.remove(tareaId);
+        if (checksum != null) {
+            inFlightTaskIds.remove(checksum);
+        }
+        return checksum;
+    }
+
+    /** Extracción ya conocida, en memoria o persistida (que se sube a memoria). */
+    private Optional<JsonNode> findCachedExtraction(String checksum) {
+        synchronized (extractionCache) {
+            JsonNode cached = extractionCache.get(checksum);
+            if (cached != null) {
+                LOGGER.log(Level.INFO,
+                        "Extraccion reutilizada: checksum={0}, origen=memoria",
+                        checksumPrefix(checksum));
+                return Optional.of(cached);
+            }
+        }
+        return extraccionDocumentoRepository.findById(cacheId(checksum))
+                .map(persisted -> {
+                    try {
+                        JsonNode cached = objectMapper.readTree(
+                                persisted.getResultadoJson());
+                        synchronized (extractionCache) {
+                            extractionCache.put(checksum, cached);
+                        }
+                        LOGGER.log(Level.INFO,
+                                "Extraccion reutilizada: checksum={0}, origen=base de datos",
+                                checksumPrefix(checksum));
+                        return cached;
+                    } catch (tools.jackson.core.JacksonException exception) {
+                        throw new IllegalStateException(
+                                "La cache persistida contiene JSON invalido.",
+                                exception);
+                    }
+                });
+    }
+
+    private JsonNode taskIdResponse(String tareaId) {
+        return objectMapper.createObjectNode().put("tareaId", tareaId);
+    }
+
+    private JsonNode cachedStatus(String tareaId, JsonNode result) {
+        ObjectNode status = objectMapper.createObjectNode();
+        status.put("tareaId", tareaId)
+                .put("tipo", EXTRACTION_TASK_TYPE)
+                .put("estado", "COMPLETADA")
+                .put("progreso", "Extraccion reutilizada")
+                .putNull("error")
+                .set("resultado", result.deepCopy());
+        return status;
+    }
+
+    private JsonNode failedStatus(String tareaId, String progress, String error) {
+        return objectMapper.createObjectNode()
+                .put("tareaId", tareaId)
+                .put("tipo", EXTRACTION_TASK_TYPE)
+                .put("estado", "ERROR")
+                .put("progreso", progress)
+                .put("error", error)
+                .putNull("resultado");
     }
 
     private String registerCachedTask(String checksum, JsonNode result) {
@@ -245,9 +294,6 @@ public class MateriaExtractionService {
     private void guardarExtraccionPersistida(
             String checksum,
             JsonNode tree) {
-        if (extraccionDocumentoRepository == null) {
-            return;
-        }
         try {
             ExtraccionDocumento cache =
                     extraccionDocumentoRepository
@@ -264,6 +310,9 @@ public class MateriaExtractionService {
             }
             cache.setActualizadoEn(now);
             extraccionDocumentoRepository.save(cache);
+            synchronized (extractionCache) {
+                extractionCache.put(checksum, tree);
+            }
         } catch (tools.jackson.core.JacksonException exception) {
             throw new IllegalStateException(
                     "No se pudo serializar la extraccion curricular.",
@@ -390,15 +439,6 @@ public class MateriaExtractionService {
 
     private boolean validName(JsonNode name) {
         return name != null && name.isString() && !name.asString().isBlank();
-    }
-
-    private String sha256Hex(byte[] content) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 no disponible", exception);
-        }
     }
 
     private String checksumPrefix(String checksum) {

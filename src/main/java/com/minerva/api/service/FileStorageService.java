@@ -1,12 +1,11 @@
 package com.minerva.api.service;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import static com.minerva.api.service.HashSupport.sha256Hex;
+
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -255,14 +254,6 @@ public class FileStorageService {
             }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "No se pudo recuperar el archivo. Intenta nuevamente.");
-        }
-    }
-
-        private static String sha256Hex(byte[] content) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
         }
     }
 

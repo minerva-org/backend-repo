@@ -1,10 +1,9 @@
 package com.minerva.api.service;
 
+import static com.minerva.api.service.HashSupport.sha256Hex;
+
 import java.util.Optional;
 import java.io.IOException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,14 +126,5 @@ public class MateriaDocumentoServiceImpl implements MateriaDocumentoService {
                         "Materia no encontrada con el id: " + materiaId));
         materia.setDocumentoMateria(null);
         materiaRepository.save(materia);
-    }
-
-    private String sha256Hex(byte[] content) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(content));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 no disponible", exception);
-        }
     }
 }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,9 @@ import org.springframework.web.server.ResponseStatusException;
 import com.minerva.api.User.Roles;
 import com.minerva.api.User.User;
 import com.minerva.api.model.Persona;
+import com.minerva.api.repository.ExtraccionDocumentoRepository;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,12 +36,18 @@ class MateriaExtractionServiceTest {
     @Mock
     private AiLaboratoryClient aiLaboratoryClient;
 
+    @Mock
+    private ExtraccionDocumentoRepository extraccionDocumentoRepository;
+
     private MateriaExtractionService service;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
     void setUp() {
-        service = new MateriaExtractionService(aiLaboratoryClient);
+        service = new MateriaExtractionService(
+                aiLaboratoryClient,
+                extraccionDocumentoRepository,
+                mapper);
     }
 
     private User usuario(Roles rol) {
@@ -85,6 +94,48 @@ class MateriaExtractionServiceTest {
         service.extract(file, usuario(Roles.ADMIN));
 
         verify(aiLaboratoryClient, times(1)).extractDocument(file);
+    }
+
+    @Test
+    void deduplicatesConcurrentAsyncExtractionAndPersistsAtCompletion() {
+        MockMultipartFile first = new MockMultipartFile(
+                "file", "materia-a.pdf", "application/pdf",
+                "%PDF-1.4 documento compartido".getBytes(StandardCharsets.UTF_8));
+        MockMultipartFile second = new MockMultipartFile(
+                "file", "materia-b.pdf", "application/pdf",
+                "%PDF-1.4 documento compartido".getBytes(StandardCharsets.UTF_8));
+        var task = mapper.readTree("{\"tareaId\":\"tarea-compartida\"}");
+        var tree = mapper.readTree(
+                "{\"units\":[{\"name\":\"Unidad\",\"topics\":[{\"name\":\"Tema\",\"concepts\":[{\"name\":\"Concepto\"}]}]}]}");
+        var completed = mapper.createObjectNode();
+        completed.put("tareaId", "tarea-compartida");
+        completed.put("estado", "COMPLETADA");
+        completed.set("resultado", tree);
+
+        when(extraccionDocumentoRepository.findById(any()))
+                .thenReturn(Optional.empty());
+        when(aiLaboratoryClient.createDocumentExtractionTask(first))
+                .thenReturn(task);
+        when(aiLaboratoryClient.getTask("tarea-compartida"))
+                .thenReturn(completed);
+
+        JsonNode firstTask = service.startExtraction(
+                first, usuario(Roles.DIRECTOR_GENERAL));
+        JsonNode secondTask = service.startExtraction(
+                second, usuario(Roles.DIRECTOR_GENERAL));
+
+        assertEquals("tarea-compartida", firstTask.get("tareaId").asString());
+        assertEquals("tarea-compartida", secondTask.get("tareaId").asString());
+        verify(aiLaboratoryClient, times(1))
+                .createDocumentExtractionTask(first);
+
+        JsonNode firstStatus = service.getExtractionTask("tarea-compartida");
+        JsonNode secondStatus = service.getExtractionTask("tarea-compartida");
+
+        assertEquals("COMPLETADA", firstStatus.get("estado").asString());
+        assertEquals("COMPLETADA", secondStatus.get("estado").asString());
+        verify(aiLaboratoryClient, times(1)).getTask("tarea-compartida");
+        verify(extraccionDocumentoRepository, times(1)).save(any());
     }
 
     // Input: archivo con nombre .txt.

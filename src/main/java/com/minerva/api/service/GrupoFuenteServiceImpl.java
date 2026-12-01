@@ -1,10 +1,9 @@
 package com.minerva.api.service;
 
+import static com.minerva.api.service.HashSupport.sha256Hex;
+
 import java.util.List;
 import java.util.Optional;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.io.IOException;
 
 import org.springframework.http.HttpStatus;
@@ -80,7 +79,11 @@ public class GrupoFuenteServiceImpl implements GrupoFuenteService {
             asociacion.setGrupo(grupo);
             fuentesGrupoRepository.save(asociacion);
         }
-        ragKnowledgeService.ingest(grupo.getId(), documento.getId(), file);
+        ragKnowledgeService.ingest(
+                grupo.getId(),
+                documento.getId(),
+                checksum,
+                file);
 
         return Mapper.toDTO(documento);
     }
@@ -151,14 +154,5 @@ public class GrupoFuenteServiceImpl implements GrupoFuenteService {
         return new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "No tienes permiso para administrar las fuentes de este grupo.");
-    }
-
-    private String sha256Hex(byte[] content) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(content));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 no disponible", exception);
-        }
     }
 }

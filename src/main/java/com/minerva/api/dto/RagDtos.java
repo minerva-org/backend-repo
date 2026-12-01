@@ -22,4 +22,16 @@ public final class RagDtos {
             String texto,
             double distancia) {
     }
+
+    public record CurriculumMatch(
+            String nodoId,
+            String documentoId,
+            String documentoNombre,
+            int indiceFragmento,
+            String texto,
+            String textoAnterior,
+            String textoPosterior,
+            double distancia,
+            String origen) {
+    }
 }
