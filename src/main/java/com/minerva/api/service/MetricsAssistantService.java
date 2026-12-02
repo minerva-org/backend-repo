@@ -36,7 +36,7 @@ public class MetricsAssistantService {
     private static final Logger LOGGER =
             Logger.getLogger(MetricsAssistantService.class.getName());
     private static final Set<String> SCOPES =
-            Set.of("QUIZ", "GRUPO", "PLANTEL", "INSTITUCION");
+            Set.of("QUIZ", "GRUPO", "DOCENTE", "PLANTEL", "INSTITUCION");
     private static final Set<String> MESSAGE_ROLES =
             Set.of("user", "assistant");
 
@@ -106,6 +106,7 @@ public class MetricsAssistantService {
         return switch (scope) {
             case "QUIZ" -> quizStatistics(requiredId(entityId, scope), user);
             case "GRUPO" -> groupStatistics(requiredId(entityId, scope), user);
+            case "DOCENTE" -> teacherStatistics(user);
             case "PLANTEL" -> plantelStatistics(
                     resolvePlantelId(entityId, scope, user), user);
             case "INSTITUCION" -> institutionStatistics(user);
@@ -128,6 +129,7 @@ public class MetricsAssistantService {
             case "INSTITUCION" -> institutionAccess;
             case "PLANTEL" -> campusAccess;
             case "GRUPO", "QUIZ" -> detailAccess;
+            case "DOCENTE" -> role == Roles.DOCENTE;
             default -> false;
         };
         if (!allowed) {
@@ -161,6 +163,24 @@ public class MetricsAssistantService {
         statistics.set("trend", objectMapper.valueToTree(
                 estadisticasService.obtenerTendenciaAprobacionGrupo(
                         grupoId, user)));
+        return statistics;
+    }
+
+    private ObjectNode teacherStatistics(User user) {
+        ObjectNode statistics = objectMapper.createObjectNode();
+        statistics.put("entityName", "Métricas del docente");
+        statistics.set("metrics",
+                objectMapper.valueToTree(
+                        estadisticasService.obtenerEstadisticasGenerales(user)));
+        statistics.set("subjects",
+                objectMapper.valueToTree(
+                        estadisticasService.obtenerEstadisticasMateria(user)));
+        statistics.set("trend",
+                objectMapper.valueToTree(
+                        estadisticasService.obtenerTendenciaAprobacion(user)));
+        statistics.set("groups",
+                sanitizeGroups(
+                        estadisticasService.obtenerResumenGrupos(user)));
         return statistics;
     }
 

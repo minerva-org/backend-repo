@@ -23,6 +23,9 @@ import com.minerva.api.dto.MetricsAssistantRequestDTO;
 import com.minerva.api.dto.AlumnoDesgloseDTO;
 import com.minerva.api.dto.RespuestaAlumnoDTO;
 import com.minerva.api.dto.EstadisticasDTO.EstadisticasGrupoDTO;
+import com.minerva.api.dto.EstadisticasDTO.EstadisticasGeneralesDTO;
+import com.minerva.api.dto.EstadisticasDTO.EstadisticasGrupoResumenDTO;
+import com.minerva.api.dto.EstadisticasDTO.EstadisticasMateriaDTO;
 import com.minerva.api.dto.EstadisticasDTO.EstadisticasTendenciaDTO;
 import com.minerva.api.dto.EstadisticasDTO.EstadisticasQuizDTO;
 import com.minerva.api.model.Persona;
@@ -94,6 +97,48 @@ class MetricsAssistantServiceTest {
         assertEquals("Análisis del grupo", response.answer());
         verify(estadisticasService)
                 .obtenerEstadisticasGrupo("GRP-1", user);
+    }
+
+    @Test
+    void buildsTeacherContextFromAuthorizedGeneralMetrics() {
+        User user = new User();
+        Persona persona = new Persona();
+        persona.setRol(Roles.DOCENTE);
+        user.setPersona(persona);
+        when(estadisticasService.obtenerEstadisticasGenerales(user))
+                .thenReturn(new EstadisticasGeneralesDTO(
+                        78, 72, 28, 88, 20, 30, 4, 22, 8));
+        when(estadisticasService.obtenerEstadisticasMateria(user))
+                .thenReturn(List.of(new EstadisticasMateriaDTO(
+                        "MAT-1", "Bases de Datos", 72, 30, 22, 4)));
+        when(estadisticasService.obtenerTendenciaAprobacion(user))
+                .thenReturn(List.of(new EstadisticasTendenciaDTO(
+                        "QUIZ-1", "Normalización", null, 72, 20)));
+        when(estadisticasService.obtenerResumenGrupos(user))
+                .thenReturn(List.of(new EstadisticasGrupoResumenDTO(
+                        "GRP-1", "Sistemas 5B", "ISC-5B", "5",
+                        "DOC-1", "Ana", "Martinez", "Lopez",
+                        "MAT-1", "Bases de Datos", 72, 20, 30, 4)));
+        when(aiServiceClient.consultMetricsAssistant(any()))
+                .thenReturn(mapper.readTree(
+                        "{\"answer\":\"Plan de reforzamiento\",\"model\":\"test\"}"));
+
+        var response = service.consult(
+                new MetricsAssistantRequestDTO(
+                        "DOCENTE", null,
+                        "Diseña una planeación de reforzamiento",
+                        List.of()),
+                user);
+
+        ArgumentCaptor<JsonNode> request =
+                ArgumentCaptor.forClass(JsonNode.class);
+        verify(aiServiceClient).consultMetricsAssistant(request.capture());
+        JsonNode sent = request.getValue();
+        assertEquals("DOCENTE", sent.path("scope").asText());
+        assertEquals("Métricas del docente", sent.path("entityName").asText());
+        assertTrue(sent.path("statistics").path("groups").isArray());
+        assertTrue(sent.path("statistics").path("subjects").isArray());
+        assertEquals("Plan de reforzamiento", response.answer());
     }
 
     @Test
