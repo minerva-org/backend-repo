@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.excepciones.CuentaDeshabilitadaException;
@@ -31,6 +32,21 @@ public class GlobalExceptionHandler {
         body.put("mensaje",
                 "El servicio de IA no está disponible en este momento. Intenta de nuevo más tarde.");
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> handleUploadTooLarge(
+            MaxUploadSizeExceededException ex) {
+        long maxBytes = ex.getMaxUploadSize();
+        String limit = maxBytes > 0
+                ? (maxBytes / (1024 * 1024)) + " MB"
+                : "el configurado";
+        LOGGER.log(Level.INFO, "ARCHIVO_EXCEDE_LIMITE: limiteBytes={0}", maxBytes);
+        Map<String, String> body = new HashMap<>();
+        body.put("codigo", "ARCHIVO_DEMASIADO_GRANDE");
+        body.put("mensaje", "El archivo supera el tamaño máximo permitido (" + limit
+                + "). Comprímelo o divídelo en partes más pequeñas e inténtalo de nuevo.");
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(body);
     }
 
     @ExceptionHandler (EntityNotFoundException.class)
