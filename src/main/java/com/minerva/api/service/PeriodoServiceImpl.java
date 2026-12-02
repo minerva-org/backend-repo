@@ -73,6 +73,7 @@ public class PeriodoServiceImpl implements PeriodoService {
                     HttpStatus.CONFLICT,
                     "Las fechas seleccionadas se traslapan con otro periodo.");
         }
+        validarFechasSemestre(request);
 
         Periodo nuevoPeriodo = new Periodo();
 
@@ -84,5 +85,26 @@ public class PeriodoServiceImpl implements PeriodoService {
         Periodo periodoGuardado = periodoRepository.save(nuevoPeriodo);
 
         return Mapper.toDTO(periodoGuardado);
+    }
+
+    private void validarFechasSemestre(PeriodoRequestDTO request) {
+        int mesInicio = request.fechaInicio().getMonthValue();
+        int mesFin = request.fechaFin().getMonthValue();
+
+        if ("ENE-JUN".equals(request.descripcion())) {
+            if (mesInicio < 1 || mesInicio > 6 ||
+                    mesFin < 1 || mesFin > 6) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Las fechas deben corresponder al semestre ENE-JUN.");
+            }
+        } else if ("AGO-DIC".equals(request.descripcion())) {
+            if (mesInicio < 8 || mesInicio > 12 ||
+                    mesFin < 8 || mesFin > 12) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Las fechas deben corresponder al semestre AGO-DIC.");
+            }
+        }
     }
 }
