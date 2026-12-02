@@ -1,11 +1,14 @@
 package com.minerva.api.service;
 
-import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.dto.PeriodoDTO;
+import com.minerva.api.dto.PeriodoRequestDTO;
 import com.minerva.api.mapper.Mapper;
 import com.minerva.api.model.Periodo;
 import com.minerva.api.repository.PeriodoRepository;
@@ -18,6 +21,8 @@ public class PeriodoServiceImpl implements PeriodoService {
 
     private final PeriodoRepository periodoRepository;
 
+    private static final Set<String> SEMESTRES_VALIDOS = Set.of("ENE-JUN", "AGO-DIC");
+
     @Override
     public List<PeriodoDTO> findAll() {
         return periodoRepository.findAll()
@@ -27,27 +32,57 @@ public class PeriodoServiceImpl implements PeriodoService {
     }
 
     @Override
-    public PeriodoDTO nuevoPeriodo() {
-        Periodo periodo = periodoRepository.findFirstByOrderByFechaCreacionDesc();
+    public PeriodoDTO nuevoPeriodo(PeriodoRequestDTO request) {
 
-        String curso;
-        String descripcion;
-        if (periodo.getDescripcion().equals("ENE-JUN")) {
-            descripcion = ("AGO-DIC");
-            curso = (periodo.getCurso());
-        } else {
-            descripcion = ("ENE-JUN");
-            int anio = Integer.parseInt(periodo.getCurso()) + 1;
-            curso = (String.valueOf(anio));
+        // Validar semestre
+        if (request.descripcion() == null ||
+                !SEMESTRES_VALIDOS.contains(request.descripcion())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El semestre debe ser ENE-JUN o AGO-DIC.");
+        }
+
+        if (request.curso() == null || !request.curso().matches("\\d{4}")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El año del curso debe tener cuatro dígitos.");
+        }
+
+        if (request.fechaInicio() == null || request.fechaFin() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Las fechas de inicio y fin son obligatorias.");
+        }
+
+        if (!request.fechaFin().isAfter(request.fechaInicio())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La fecha de finalización debe ser posterior a la fecha de inicio.");
+        }
+
+        if (periodoRepository.existsByDescripcionAndCurso(
+                request.descripcion(), request.curso())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ya existe un periodo para ese semestre y año.");
+        }
+
+        if (periodoRepository.existsByFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                request.fechaFin(), request.fechaInicio())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Las fechas seleccionadas se traslapan con otro periodo.");
         }
 
         Periodo nuevoPeriodo = new Periodo();
-        nuevoPeriodo.setDescripcion(descripcion);
-        nuevoPeriodo.setCurso(curso);
-        nuevoPeriodo.setFechaCreacion(Instant.now());
 
-        periodoRepository.save(nuevoPeriodo);
-        return Mapper.toDTO(nuevoPeriodo);
+        nuevoPeriodo.setDescripcion(request.descripcion());
+        nuevoPeriodo.setCurso(request.curso());
+        nuevoPeriodo.setFechaInicio(request.fechaInicio());
+        nuevoPeriodo.setFechaFin(request.fechaFin());
+
+        Periodo periodoGuardado = periodoRepository.save(nuevoPeriodo);
+
+        return Mapper.toDTO(periodoGuardado);
     }
-
 }

@@ -42,9 +42,9 @@ public class Mapper {
             return null;
         }
         return java.util.stream.Stream.of(
-                        persona.getNombre(),
-                        persona.getApellidoPaterno(),
-                        persona.getApellidoMaterno())
+                persona.getNombre(),
+                persona.getApellidoPaterno(),
+                persona.getApellidoMaterno())
                 .filter(nombre -> nombre != null && !nombre.isBlank())
                 .collect(java.util.stream.Collectors.joining(" "));
     }
@@ -143,8 +143,8 @@ public class Mapper {
                 .nombre(materia.getNombre())
                 .prefijo(materia.getPrefijo())
                 .planEstudioId(materia.getPlanEstudio() != null ? materia.getPlanEstudio().getId() : null)
-            .plantelId((materia.getPlantelId()))
-            .materiaBaseId(materia.getMateriaBaseId())
+                .plantelId((materia.getPlantelId()))
+                .materiaBaseId(materia.getMateriaBaseId())
                 .documentoMateriaId(materia.getDocumentoMateria() != null
                         ? materia.getDocumentoMateria().getId()
                         : null)
@@ -259,40 +259,42 @@ public class Mapper {
                 .build();
     }
 
-    public static PeriodoDTO toDTO(Periodo periodo){
-        if(periodo == null) return null;
+    public static PeriodoDTO toDTO(Periodo periodo) {
+        if (periodo == null)
+            return null;
 
         return new PeriodoDTO(
-            periodo.getId(),
-            periodo.getDescripcion(),
-            periodo.getCurso(),
-            periodo.getFechaCreacion()
-        );
+                periodo.getId(),
+                periodo.getDescripcion(),
+                periodo.getCurso(),
+                periodo.getFechaInicio(),
+                periodo.getFechaFin(),
+                periodo.getFechaCreacion());
     }
 
-    public static ConfiguracionDTO toDTO(Configuracion configuracion){
-        if(configuracion == null) return null;
+    public static ConfiguracionDTO toDTO(Configuracion configuracion) {
+        if (configuracion == null)
+            return null;
 
         return new ConfiguracionDTO(
-            configuracion.getId(),
-            configuracion.getValor(),
-            configuracion.getDescripcion(),
-            configuracion.getFechaActualizacion()
-        );
+                configuracion.getId(),
+                configuracion.getValor(),
+                configuracion.getDescripcion(),
+                configuracion.getFechaActualizacion());
     }
 
-    public static DocumentoDTO toDTO(Documento documento){
-        if(documento == null) return null;
+    public static DocumentoDTO toDTO(Documento documento) {
+        if (documento == null)
+            return null;
 
         return new DocumentoDTO(
-            documento.getId(),
-            documento.getObjectKey(),
-            documento.getOriginalFilename(),
-            documento.getContentType(),
-            documento.getSizeBytes(),
-            documento.getChecksumSha256(),
-            documento.getUploadedBy(),
-            documento.getCreatedAt()
-        );
+                documento.getId(),
+                documento.getObjectKey(),
+                documento.getOriginalFilename(),
+                documento.getContentType(),
+                documento.getSizeBytes(),
+                documento.getChecksumSha256(),
+                documento.getUploadedBy(),
+                documento.getCreatedAt());
     }
 }
