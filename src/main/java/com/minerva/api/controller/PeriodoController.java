@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestBody;
 
+import com.minerva.api.dto.PeriodoRequestDTO;
 import com.minerva.api.dto.PeriodoDTO;
 import com.minerva.api.service.PeriodoService;
 
@@ -21,13 +23,13 @@ public class PeriodoController {
     private final PeriodoService periodoService;
 
     @GetMapping
-    public ResponseEntity<List<PeriodoDTO>> getAllPeriodos(){
+    public ResponseEntity<List<PeriodoDTO>> getAllPeriodos() {
         return ResponseEntity.ok(periodoService.findAll());
     }
-    
+
     @PostMapping
-    public ResponseEntity<PeriodoDTO> savePeriodo(){
-        PeriodoDTO nvoPeriodo = periodoService.nuevoPeriodo();
+    public ResponseEntity<PeriodoDTO> savePeriodo(@RequestBody PeriodoRequestDTO request) {
+        PeriodoDTO nvoPeriodo = periodoService.nuevoPeriodo(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(nvoPeriodo);
     }
 }
