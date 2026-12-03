@@ -16,26 +16,31 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping ("api/config")
-public class ConfiguracionController{
+@RequestMapping("api/config")
+public class ConfiguracionController {
     private final ConfiguracionService configuracionService;
     private final String configuracionPeriodoId = "PERIODO";
-    
+
     @GetMapping("/periodo-actual")
-    public ResponseEntity<ConfiguracionDTO> findPeriodoActual(){
+    public ResponseEntity<ConfiguracionDTO> findPeriodoActual() {
         return ResponseEntity.ok(configuracionService.findConfiguracionById(configuracionPeriodoId));
     }
 
     @PatchMapping("/cambiar-periodo/{periodoId}")
-    public ResponseEntity<ConfiguracionDTO> cambiarPeriodoActual(@PathVariable String periodoId){
+    public ResponseEntity<ConfiguracionDTO> cambiarPeriodoActual(@PathVariable String periodoId) {
         ConfiguracionDTO config = configuracionService.cambiarPeriodoActual(periodoId);
         return ResponseEntity.ok(config);
     }
 
     @GetMapping
-    public ResponseEntity<List<ConfiguracionDTO>> findAllConfiguraciones(){
+    public ResponseEntity<List<ConfiguracionDTO>> findAllConfiguraciones() {
         return ResponseEntity.ok(configuracionService.findAll());
     }
 
+    @PatchMapping("/desactivar-periodo")
+    public ResponseEntity<ConfiguracionDTO> desactivarPeriodoActual() {
+        return ResponseEntity.ok(
+                configuracionService.desactivarPeriodoActual());
+    }
 
 }
