@@ -1,5 +1,7 @@
 package com.minerva.api.service;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
@@ -13,6 +15,7 @@ import com.minerva.api.mapper.Mapper;
 import com.minerva.api.model.Periodo;
 import com.minerva.api.repository.PeriodoRepository;
 
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -73,7 +76,7 @@ public class PeriodoServiceImpl implements PeriodoService {
                     HttpStatus.CONFLICT,
                     "Las fechas seleccionadas se traslapan con otro periodo.");
         }
-        validarFechasSemestre(request);
+        validarFechasSemestre(request.descripcion(), request.fechaInicio(), request.fechaFin());
 
         Periodo nuevoPeriodo = new Periodo();
 
@@ -87,18 +90,19 @@ public class PeriodoServiceImpl implements PeriodoService {
         return Mapper.toDTO(periodoGuardado);
     }
 
-    private void validarFechasSemestre(PeriodoRequestDTO request) {
-        int mesInicio = request.fechaInicio().getMonthValue();
-        int mesFin = request.fechaFin().getMonthValue();
+    private void validarFechasSemestre(String descripcion, LocalDate fechaInicio, LocalDate fechaFin) {
+        int mesInicio = fechaInicio.getMonthValue();
+        int mesFin = fechaFin.getMonthValue();
 
-        if ("ENE-JUN".equals(request.descripcion())) {
+        if ("ENE-JUN".equals(descripcion)) {
             if (mesInicio < 1 || mesInicio > 6 ||
                     mesFin < 1 || mesFin > 6) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Las fechas deben corresponder al semestre ENE-JUN.");
             }
-        } else if ("AGO-DIC".equals(request.descripcion())) {
+
+        } else if ("AGO-DIC".equals(descripcion)) {
             if (mesInicio < 8 || mesInicio > 12 ||
                     mesFin < 8 || mesFin > 12) {
                 throw new ResponseStatusException(
@@ -106,5 +110,58 @@ public class PeriodoServiceImpl implements PeriodoService {
                         "Las fechas deben corresponder al semestre AGO-DIC.");
             }
         }
+    }
+
+    @Override
+    public PeriodoDTO actualizarFechasPeriodo(
+            String id,
+            LocalDate fechaInicio,
+            LocalDate fechaFin) {
+
+        Periodo periodo = periodoRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo con id: " + id));
+
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mazatlan"));
+
+        if (!hoy.isBefore(periodo.getFechaInicio())) {
+            throw new IllegalStateException(
+                    "No se puede actualizar un periodo que ya ha iniciado");
+        }
+
+        if (fechaInicio == null || fechaFin == null) {
+            throw new IllegalArgumentException(
+                    "Las fechas de inicio y fin son obligatorias.");
+        }
+
+        if (!fechaInicio.isBefore(fechaFin)) {
+            throw new IllegalArgumentException(
+                    "La fecha de finalización debe ser posterior a la fecha de inicio.");
+        }
+
+        if (fechaInicio.isBefore(hoy) || fechaFin.isBefore(hoy)) {
+            throw new IllegalArgumentException(
+                    "Las fechas no pueden ser anteriores a la fecha actual.");
+        }
+
+        validarFechasSemestre(
+                periodo.getDescripcion(),
+                fechaInicio,
+                fechaFin);
+
+        if (periodoRepository
+                .existsByIdNotAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                        id, fechaFin, fechaInicio)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Las fechas seleccionadas se traslapan con otro periodo.");
+        }
+
+        periodo.setFechaInicio(fechaInicio);
+        periodo.setFechaFin(fechaFin);
+
+        Periodo actualizado = periodoRepository.save(periodo);
+
+        return Mapper.toDTO(actualizado);
     }
 }

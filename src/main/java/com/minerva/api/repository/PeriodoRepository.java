@@ -12,5 +12,10 @@ public interface PeriodoRepository extends JpaRepository<Periodo, String> {
 
     boolean existsByFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(LocalDate fechaFin, LocalDate fechaInicio);
 
+    boolean existsByIdNotAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+            String id,
+            LocalDate fechaFin,
+            LocalDate fechaInicio);
+
     List<Periodo> findByFechaInicioLessThanEqualOrderByFechaInicioDesc(LocalDate fecha);
 }
