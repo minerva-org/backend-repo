@@ -59,7 +59,7 @@ public class CurriculoIaServiceImpl implements CurriculoIaService {
                 || !request.get("arbol").isObject()) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
-                    "El arbol curricular es obligatorio.");
+                    "la estructura de la materia es obligatorio.");
         }
 
         if (mockEnabled) {
