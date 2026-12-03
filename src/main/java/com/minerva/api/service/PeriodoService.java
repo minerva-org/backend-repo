@@ -1,5 +1,6 @@
 package com.minerva.api.service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import com.minerva.api.dto.PeriodoDTO;
@@ -10,4 +11,5 @@ public interface PeriodoService {
 
     PeriodoDTO nuevoPeriodo(PeriodoRequestDTO request);
 
+    PeriodoDTO actualizarFechasPeriodo(String id, LocalDate fechaInicio, LocalDate fechaFin);
 }
