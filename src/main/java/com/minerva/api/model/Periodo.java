@@ -28,10 +28,10 @@ public class Periodo {
     @Column(name = "curso", nullable = false, updatable = false)
     private String curso;
 
-    @Column(name = "fecha_Inicio", nullable = false, updatable = false)
+    @Column(name = "fecha_Inicio", nullable = false)
     private LocalDate fechaInicio;
 
-    @Column(name = "fecha_Fin", nullable = false, updatable = false)
+    @Column(name = "fecha_Fin", nullable = false)
     private LocalDate fechaFin;
 
     @Column(name = "fecha_creacion", nullable = false)
