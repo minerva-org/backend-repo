@@ -124,7 +124,7 @@ public class PeriodoServiceImpl implements PeriodoService {
 
         LocalDate hoy = LocalDate.now(ZoneId.of("America/Mazatlan"));
 
-        if (!hoy.isBefore(periodo.getFechaInicio())) {
+        if (periodo.getFechaInicio() == null || !hoy.isBefore(periodo.getFechaInicio())) {
             throw new IllegalStateException(
                     "No se puede actualizar un periodo que ya ha iniciado");
         }
