@@ -167,13 +167,15 @@ public class MateriaServiceImpl implements MateriaService{
         }
     }
 
-    private Documento resolverDocumentoMateria(String documentoMateriaId) {
+    private Documento resolverDocumentoMateria(String documentoMateriaId, String materiaId) {
         if (documentoMateriaId == null || documentoMateriaId.isBlank()) {
             return null;
         }
-        return documentoRepository.findById(documentoMateriaId.trim())
+        Documento documento = documentoRepository.findById(documentoMateriaId.trim())
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Documento no encontrado con el id: " + documentoMateriaId));
+        PlanDocumentoPolicy.ensureAvailable(materiaRepository, documento, materiaId);
+        return documento;
     }
 
     private void copyNestedHierarchy(Materia sourceMateria, Materia targetMateria) {
@@ -382,7 +384,8 @@ public class MateriaServiceImpl implements MateriaService{
         materia.setPlanEstudio(planEstudio);
         materia.setPlantelId(materiaDTO.getPlantelId());
         materia.setMateriaBaseId(materiaDTO.getMateriaBaseId());
-        materia.setDocumentoMateria(resolverDocumentoMateria(materiaDTO.getDocumentoMateriaId()));
+        materia.setDocumentoMateria(resolverDocumentoMateria(
+                materiaDTO.getDocumentoMateriaId(), materiaDTO.getId()));
         materia.setActivo(materiaDTO.getActivo() != null ? materiaDTO.getActivo() : true);
 
         Materia materiaGuardada = materiaRepository.save(materia);
@@ -474,7 +477,9 @@ public class MateriaServiceImpl implements MateriaService{
             materiaObjetivo.setDocumentoMateria(
                     materiaDTO.getDocumentoMateriaId().isBlank()
                             ? null
-                            : resolverDocumentoMateria(materiaDTO.getDocumentoMateriaId()));
+                            : resolverDocumentoMateria(
+                                    materiaDTO.getDocumentoMateriaId(),
+                                    materiaObjetivo.getId()));
         }
 
         if(materiaDTO.getActivo() != null){

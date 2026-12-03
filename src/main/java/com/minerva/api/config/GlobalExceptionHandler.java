@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.excepciones.CuentaDeshabilitadaException;
 import com.minerva.api.service.AiServiceClient.AiServiceUnavailableException;
+import com.minerva.api.service.PlanDocumentoPolicy;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -93,11 +94,21 @@ public class GlobalExceptionHandler {
                     ));
         }
 
+        // Respaldo si dos solicitudes asignan el mismo archivo a la vez.
+        if (message != null && message.contains("uq_materia_documento_materia")) {
+            String explicacion = PlanDocumentoPolicy.message(null, null);
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(Map.of("codigo", "DOCUMENTO_YA_ASIGNADO", "mensaje", explicacion));
+        }
+
+        LOGGER.log(Level.WARNING, "VIOLACION_INTEGRIDAD: " + message, ex);
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of(
                         "error", "Bad Request",
-                        "message", "Violación de integridad en los datos."
+                        "message", "Violación de integridad en los datos.",
+                        "mensaje", "No se pudo guardar porque los datos entran en conflicto con otro registro existente. Revisa la información e inténtalo de nuevo."
                 ));
     }
 }

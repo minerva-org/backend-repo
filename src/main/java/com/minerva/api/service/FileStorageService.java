@@ -442,7 +442,9 @@ public class FileStorageService {
     private static ResponseStatusException formatMismatch() {
         return new ResponseStatusException(
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-                "El contenido real no coincide con el tipo de archivo declarado.");
+                "El contenido del archivo no corresponde a su extensión (por ejemplo, un .pdf "
+                        + "que en realidad es otro tipo de archivo). Verifica que sea el documento "
+                        + "correcto o vuelve a exportarlo desde su programa original.");
     }
 
     private static boolean hasPdfSignature(byte[] content) {

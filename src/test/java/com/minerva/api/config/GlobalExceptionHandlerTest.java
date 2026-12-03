@@ -30,4 +30,29 @@ class GlobalExceptionHandlerTest {
         assertEquals(413, response.getStatusCode().value());
         assertTrue(response.getBody().get("mensaje").contains("tamaño máximo"));
     }
+
+    // Input: el índice único de plan de estudio por materia se viola (carrera de dos solicitudes).
+    // Resultado esperado: 409 con explicación y no el genérico "violación de integridad".
+    @Test
+    void explainsWhenTheSameFileIsAssignedToTwoMaterias() {
+        var cause = new RuntimeException(
+                "duplicate key value violates unique constraint \"uq_materia_documento_materia\"");
+        var response = new GlobalExceptionHandler().handleDataIntegrityViolation(
+                new org.springframework.dao.DataIntegrityViolationException("x", cause));
+
+        assertEquals(409, response.getStatusCode().value());
+        assertEquals("DOCUMENTO_YA_ASIGNADO", response.getBody().get("codigo"));
+        assertTrue(response.getBody().get("mensaje").contains("dos materias"));
+    }
+
+    // Cualquier otra violación debe seguir dando un texto entendible en "mensaje".
+    @Test
+    void givesAReadableMessageForOtherIntegrityViolations() {
+        var response = new GlobalExceptionHandler().handleDataIntegrityViolation(
+                new org.springframework.dao.DataIntegrityViolationException(
+                        "x", new RuntimeException("otra restricción")));
+
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(response.getBody().get("mensaje").contains("conflicto"));
+    }
 }

@@ -41,4 +41,8 @@ public interface MateriaRepository extends JpaRepository<Materia, String> {
     Optional<Materia> findByPlantelIdAndMateriaBaseId(Long plantelId, String materiaBaseId);
 
     boolean existsByDocumentoMateria_Id(String documentoMateriaId);
+
+    Optional<Materia> findFirstByDocumentoMateria_IdAndIdNot(
+            String documentoMateriaId,
+            String materiaId);
 }

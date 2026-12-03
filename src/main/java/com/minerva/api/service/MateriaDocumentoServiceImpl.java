@@ -100,6 +100,7 @@ public class MateriaDocumentoServiceImpl implements MateriaDocumentoService {
             reutilizado = false;
         }
 
+        PlanDocumentoPolicy.ensureAvailable(materiaRepository, documento, materia.getId());
         materia.setDocumentoMateria(documento);
         materiaRepository.save(materia);
         return new DocumentoMateriaUploadDTO(Mapper.toDTO(documento), reutilizado);
