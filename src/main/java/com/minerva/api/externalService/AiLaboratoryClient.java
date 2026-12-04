@@ -1,4 +1,4 @@
-package com.minerva.api.service;
+package com.minerva.api.externalService;
 
 import java.net.http.HttpClient;
 import java.time.Duration;

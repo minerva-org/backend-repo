@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.minerva.api.externalService.AiLaboratoryClient;
 import com.sun.net.httpserver.HttpServer;
 
 import tools.jackson.databind.ObjectMapper;

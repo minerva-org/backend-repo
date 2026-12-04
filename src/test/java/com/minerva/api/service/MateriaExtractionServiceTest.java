@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.User.Roles;
 import com.minerva.api.User.User;
+import com.minerva.api.externalService.AiLaboratoryClient;
 import com.minerva.api.model.Persona;
 import com.minerva.api.repository.ExtraccionDocumentoRepository;
 

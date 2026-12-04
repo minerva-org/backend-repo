@@ -25,6 +25,7 @@ public class PeriodoScheduler {
 
     private final PeriodoRepository periodoRepository;
     private final ConfiguracionRepository configuracionRepository;
+    private final ConfiguracionService configuracionService;
 
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mazatlan");
 
@@ -64,15 +65,18 @@ public class PeriodoScheduler {
         }
 
         // Activar el nuevo periodo
-        configuracionPeriodo.setValor(periodoCorrespondiente.getId());
+        configuracionService.cambiarPeriodoActual(periodoCorrespondiente.getId());
+        // configuracionPeriodo.setValor(periodoCorrespondiente.getId());
 
-        configuracionPeriodo.setDescripcion(
-                periodoCorrespondiente.getDescripcion()
-                        + " "
-                        + periodoCorrespondiente.getCurso());
+        // configuracionPeriodo.setDescripcion(
+        //         periodoCorrespondiente.getDescripcion()
+        //                 + " "
+        //                 + periodoCorrespondiente.getCurso());
 
-        configuracionPeriodo.setFechaActualizacion(
-                java.time.Instant.now());
+        // configuracionPeriodo.setFechaActualizacion(
+        //         java.time.Instant.now());
+
+
 
         configuracionRepository.save(configuracionPeriodo);
 

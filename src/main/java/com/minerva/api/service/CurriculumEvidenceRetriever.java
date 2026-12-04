@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.minerva.api.dto.RagDtos;
+import com.minerva.api.dto.SourceChunk;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;

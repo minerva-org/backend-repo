@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.minerva.api.dto.RagDtos;
+import com.minerva.api.externalService.VectorSupport;
 
 import lombok.RequiredArgsConstructor;
 

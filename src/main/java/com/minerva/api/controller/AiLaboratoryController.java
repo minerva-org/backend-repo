@@ -15,7 +15,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.minerva.api.service.AiLaboratoryClient;
+import com.minerva.api.externalService.AiLaboratoryClient;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;

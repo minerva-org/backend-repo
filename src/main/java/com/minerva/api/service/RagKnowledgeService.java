@@ -1,11 +1,12 @@
 package com.minerva.api.service;
 
-import static com.minerva.api.service.VectorSupport.literal;
-import static com.minerva.api.service.VectorSupport.validateDimensions;
-
 import java.util.List;
 import java.util.ArrayList;
 import java.util.UUID;
+
+import static com.minerva.api.externalService.VectorSupport.literal;
+import static com.minerva.api.externalService.VectorSupport.validateDimensions;
+
 import java.time.Instant;
 
 import org.springframework.jdbc.core.JdbcTemplate;

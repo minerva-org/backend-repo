@@ -27,6 +27,7 @@ import com.minerva.api.model.ExtraccionDocumento;
 import com.minerva.api.model.ExtraccionDocumentoId;
 import com.minerva.api.repository.ExtraccionDocumentoRepository;
 import java.time.Instant;
+import com.minerva.api.externalService.AiLaboratoryClient;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
