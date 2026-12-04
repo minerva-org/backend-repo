@@ -2,7 +2,6 @@ package com.minerva.api.service;
 
 import java.util.List;
 import java.util.Comparator;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
@@ -11,17 +10,20 @@ import org.springframework.web.server.ResponseStatusException;
 import com.minerva.api.dto.AlumnoGrupoDTO;
 import com.minerva.api.dto.GrupoDTO;
 import com.minerva.api.mapper.Mapper;
+import com.minerva.api.model.Configuracion;
 import com.minerva.api.model.Grupo;
 import com.minerva.api.model.Materia;
+import com.minerva.api.model.Periodo;
 import com.minerva.api.model.Persona;
 import com.minerva.api.model.Plantel;
 import com.minerva.api.User.Roles;
 import com.minerva.api.User.User;
+import com.minerva.api.repository.ConfiguracionRepository;
 import com.minerva.api.repository.GrupoRepository;
 import com.minerva.api.repository.MateriaRepository;
+import com.minerva.api.repository.PeriodoRepository;
 import com.minerva.api.repository.PersonaRepository;
 import com.minerva.api.repository.PlantelRepository;
-import com.minerva.api.security.RolAutorizacion;
 import com.minerva.api.security.RolAutorizacion;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -36,6 +38,8 @@ public class GrupoServiceImpl implements GrupoService {
     private final PlantelRepository plantelRepository;
     private final MateriaRepository materiaRepository;
     private final CurriculoInicialGrupoService curriculoInicialGrupoService;
+    private final PeriodoRepository periodoRepository;
+    private final ConfiguracionRepository configuracionRepository;
 
     private boolean esDocenteValido(Persona persona) {
         return persona.getRol() == Roles.DOCENTE || persona.getRol() == Roles.COORDINADOR;
@@ -113,11 +117,6 @@ public class GrupoServiceImpl implements GrupoService {
         }
         String nombre = grupoDTO.getNombre().trim();
 
-        if (grupoDTO.getSemestre() == null || grupoDTO.getSemestre().isBlank()) {
-            throw new IllegalArgumentException("El semestre es obligatorio");
-        }
-        String semestre = grupoDTO.getSemestre().trim();
-
         if (grupoDTO.getMateriaId() == null || grupoDTO.getMateriaId().isBlank()) {
             throw new IllegalArgumentException("La materia es obligatoria");
         }
@@ -160,12 +159,20 @@ public class GrupoServiceImpl implements GrupoService {
                     "La materia no pertenece al plantel del grupo.");
         }
 
+        Configuracion configuracionPeriodo = configuracionRepository.findById("PERIODO")
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró la configuración del periodo activo."));
+
+        Periodo periodoActivo = periodoRepository.findById(configuracionPeriodo.getValor())
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo académico configurado como activo."));
+
         grupo.setId(id);
         grupo.setClaveGrupo(claveGrupo);
         grupo.setNombre(nombre);
-        grupo.setSemestre(semestre);
         grupo.setActivo(grupoDTO.getActivo() != null ? grupoDTO.getActivo() : true);
         grupo.setPlantel(plantel);
+        grupo.setPeriodo(periodoActivo);
 
         if (grupoDTO.getAlumnosIds() != null) {
             for (String alumnoId : grupoDTO.getAlumnosIds()) {
@@ -209,14 +216,6 @@ public class GrupoServiceImpl implements GrupoService {
                 throw new IllegalArgumentException("El nombre no puede estar vacío");
             }
             grupo.setNombre(nombre);
-        }
-
-        if (grupoDTO.getSemestre() != null) {
-            String semestre = grupoDTO.getSemestre().trim();
-            if (semestre.isEmpty()) {
-                throw new IllegalArgumentException("El semestre no puede estar vacío");
-            }
-            grupo.setSemestre(semestre);
         }
 
         if (grupoDTO.getActivo() != null) {
@@ -419,8 +418,8 @@ public class GrupoServiceImpl implements GrupoService {
         return grupo.getAlumnos().stream()
                 .sorted(Comparator.comparing((Persona alumno) -> alumno.getApellidoPaterno())
                         .thenComparing((Persona alumno) -> alumno.getNombre()))
-                        .map(alumno -> new AlumnoGrupoDTO(alumno.getId(), alumno.getNombre(), alumno.getApellidoPaterno()))
-                        .toList();
+                .map(alumno -> new AlumnoGrupoDTO(alumno.getId(), alumno.getNombre(), alumno.getApellidoPaterno()))
+                .toList();
     }
 
     @Override

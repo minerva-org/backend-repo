@@ -15,7 +15,9 @@ public class GrupoDTO {
     private String id;
     private String claveGrupo;
     private String nombre;
-    private String semestre;
+    private String periodoId;
+    private String periodoDescripcion;
+    private String periodoCurso;
     private Boolean activo;
     private String docenteId;
     private Long plantelId;

@@ -21,7 +21,7 @@ import lombok.ToString;
 
 @Getter
 @Setter
-@ToString(exclude = {"docente", "alumnos"})
+@ToString(exclude = { "docente", "alumnos" })
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Entity
 @Table(name = "grupo")
@@ -38,8 +38,9 @@ public class Grupo {
     @Column(name = "nombre", nullable = false)
     private String nombre;
 
-    @Column(name = "semestre", nullable = false)
-    private String semestre;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_periodo", nullable = false)
+    private Periodo periodo;
 
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
@@ -52,21 +53,16 @@ public class Grupo {
     @JoinColumn(name = "id_plantel", nullable = false)
     private Plantel plantel;
 
-    @OneToOne (fetch = FetchType.LAZY, optional = false)
-    @JoinColumn (name = "id_materia", nullable = false)
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_materia", nullable = false)
     private Materia materia;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "grupos_alumnos",
-        joinColumns = @JoinColumn(name = "id_grupo"),
-        inverseJoinColumns = @JoinColumn(name = "id_alumno")
-    )
+    @JoinTable(name = "grupos_alumnos", joinColumns = @JoinColumn(name = "id_grupo"), inverseJoinColumns = @JoinColumn(name = "id_alumno"))
     private Set<Persona> alumnos = new HashSet<>();
 
     @OneToMany(mappedBy = "grupo", fetch = FetchType.LAZY)
     private Set<UnidadGrupo> unidadesGrupo = new HashSet<>();
-
 
     public void addAlumno(Persona alumno) {
         alumnos.add(alumno);
