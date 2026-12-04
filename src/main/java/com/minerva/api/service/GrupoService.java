@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.minerva.api.dto.AlumnoGrupoDTO;
 import com.minerva.api.dto.GrupoDTO;
+import com.minerva.api.model.Periodo;
 import com.minerva.api.User.User;
 
 public interface GrupoService {
@@ -38,4 +39,6 @@ public interface GrupoService {
     void agregarAlumno(String grupoId, String alumnoId);
 
     void quitarAlumno(String grupoId, String alumnoId);
+
+    int desactivarGruposCambioPeriodo(Periodo periodo);
 }

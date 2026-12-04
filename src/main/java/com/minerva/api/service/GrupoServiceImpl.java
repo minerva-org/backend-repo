@@ -193,6 +193,8 @@ public class GrupoServiceImpl implements GrupoService {
         return Mapper.toDTO(grupoGuardado);
     }
 
+
+
     @Override
     @Transactional
     public GrupoDTO updateGrupo(String grupoId, GrupoDTO grupoDTO) {
@@ -453,5 +455,18 @@ public class GrupoServiceImpl implements GrupoService {
         }
         grupo.removeAlumno(alumno);
         grupoRepository.save(grupo);
+    }
+
+    @Override 
+    @Transactional 
+    public int desactivarGruposCambioPeriodo(Periodo periodo){
+        if(periodo == null) throw new IllegalArgumentException("No se recibió ningún periodo");
+
+        Periodo periodoRecibido = periodoRepository.findById(periodo.getId())
+            .orElseThrow(() -> new EntityNotFoundException("No se encontró el periodo enviado"));
+
+        int gruposDesactivados = grupoRepository.desactivarActivosPorPeriodoId(periodoRecibido.getId());
+
+        return gruposDesactivados;
     }
 }

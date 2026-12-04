@@ -5,6 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.minerva.api.dto.SourceChunk;
+
 /**
  * Búsqueda léxica exacta del nombre de un concepto sobre todos los
  * fragmentos de las fuentes, priorizando los que parecen una definición.

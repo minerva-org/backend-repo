@@ -1,7 +1,7 @@
-package com.minerva.api.service;
+package com.minerva.api.dto;
 
 /** Fragmento de una fuente del grupo, con su contexto inmediato. */
-record SourceChunk(
+public record SourceChunk(
         String documentoId,
         String documentoNombre,
         int indice,

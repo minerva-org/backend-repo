@@ -23,6 +23,7 @@ public class ConfiguracionServiceImpl implements ConfiguracionService {
 
     private final ConfiguracionRepository configuracionRepository;
     private final PeriodoRepository periodoRepository;
+    private final GrupoService grupoService;
 
     @Override
     public ConfiguracionDTO saveConfiguracion(Configuracion configuracion) {
@@ -73,14 +74,20 @@ public class ConfiguracionServiceImpl implements ConfiguracionService {
         Configuracion configPeriodo = configuracionRepository.findById("PERIODO")
                 .orElseThrow(() -> new EntityNotFoundException("Esa configuracion no ha sido agregada"));
 
+        Periodo periodoAnterior = periodoRepository.findById(configPeriodo.getValor())
+            .orElseThrow(() -> new EntityNotFoundException("No se encontró el periodo actual"));
+
         String descripcion = periodoGuardar.getDescripcion() + " " + periodoGuardar.getCurso();
+
+
+        grupoService.desactivarGruposCambioPeriodo(periodoAnterior);
 
         configPeriodo.setDescripcion(descripcion);
         configPeriodo.setValor(periodoGuardar.getId());
         configPeriodo.setFechaActualizacion(Instant.now());
         configuracionRepository.save(configPeriodo);
 
-        return Mapper.toDTO(configPeriodo);
+        return Mapper.toDTO(configPeriodo); 
     }
 
     @Override

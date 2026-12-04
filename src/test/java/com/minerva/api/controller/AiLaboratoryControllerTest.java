@@ -30,7 +30,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import com.minerva.api.jwt.JwtAuthenticationFilter;
 import com.minerva.api.jwt.JwtService;
 import com.minerva.api.security.SecurityConfig;
-import com.minerva.api.service.AiLaboratoryClient;
+import com.minerva.api.externalService.AiLaboratoryClient;
 
 import tools.jackson.databind.ObjectMapper;
 

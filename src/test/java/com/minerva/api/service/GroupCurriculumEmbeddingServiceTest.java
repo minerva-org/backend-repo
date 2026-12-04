@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.minerva.api.dto.RagDtos;
+import com.minerva.api.externalService.VectorSupport;
 
 class GroupCurriculumEmbeddingServiceTest {
     private AiServiceClient aiClient;

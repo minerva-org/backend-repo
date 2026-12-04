@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.minerva.api.dto.SourceChunk;
 import com.minerva.api.service.LexicalEvidenceFinder.Hit;
 import com.minerva.api.service.LexicalEvidenceFinder.IndexedChunk;
 
