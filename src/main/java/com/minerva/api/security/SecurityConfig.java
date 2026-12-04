@@ -37,6 +37,16 @@ public class SecurityConfig {
                                                 .requestMatchers("/api/ai/laboratory/**")
                                                 .hasAnyAuthority("DEV", "ROLE_DEV")
 
+                                                .requestMatchers(HttpMethod.GET, "/api/config/periodo-actual")
+                                                .hasAnyAuthority(
+                                                                "DEV", "ROLE_DEV",
+                                                                "ADMIN", "ROLE_ADMIN",
+                                                                "DIRECTOR_GENERAL", "ROLE_DIRECTOR_GENERAL",
+                                                                "DIRECTOR_PLANTEL", "ROLE_DIRECTOR_PLANTEL",
+                                                                "COORDINADOR", "ROLE_COORDINADOR",
+                                                                "DOCENTE", "ROLE_DOCENTE",
+                                                                "ALUMNO", "ROLE_ALUMNO")
+
                                                 .requestMatchers("/api/config/**")
                                                 .hasAnyAuthority(
                                                                 "DEV", "ROLE_DEV",
