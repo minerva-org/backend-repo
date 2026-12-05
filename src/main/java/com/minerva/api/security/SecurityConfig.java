@@ -77,6 +77,11 @@ public class SecurityConfig {
                                                                 "DEV", "ROLE_DEV",
                                                                 "DIRECTOR_GENERAL", "ROLE_DIRECTOR_GENERAL")
 
+                                                .requestMatchers(HttpMethod.DELETE, "/api/periodo/**")
+                                                .hasAnyAuthority(
+                                                                "DEV", "ROLE_DEV",
+                                                                "DIRECTOR_GENERAL", "ROLE_DIRECTOR_GENERAL")
+
                                                 .requestMatchers(HttpMethod.GET, "/api/periodo/**")
                                                 .hasAnyAuthority(
                                                                 "DEV", "ROLE_DEV",

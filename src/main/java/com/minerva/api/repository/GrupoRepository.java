@@ -15,6 +15,8 @@ public interface GrupoRepository extends JpaRepository<Grupo, String> {
 
     boolean existsByClaveGrupoIgnoreCase(String claveGrupo);
 
+    boolean existsByPeriodo_Id(String periodoId);
+
     boolean existsByClaveGrupoIgnoreCaseAndIdNot(String claveGrupo, String id);
 
     List<Grupo> findByDocenteId(String docenteId);

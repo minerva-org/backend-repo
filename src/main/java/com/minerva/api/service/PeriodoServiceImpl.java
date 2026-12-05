@@ -7,12 +7,15 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.minerva.api.dto.PeriodoDTO;
 import com.minerva.api.dto.PeriodoRequestDTO;
 import com.minerva.api.mapper.Mapper;
 import com.minerva.api.model.Periodo;
+import com.minerva.api.repository.ConfiguracionRepository;
+import com.minerva.api.repository.GrupoRepository;
 import com.minerva.api.repository.PeriodoRepository;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -23,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 public class PeriodoServiceImpl implements PeriodoService {
 
     private final PeriodoRepository periodoRepository;
+    private final ConfiguracionRepository configuracionRepository;
+    private final GrupoRepository grupoRepository;
 
     private static final Set<String> SEMESTRES_VALIDOS = Set.of("ENE-JUN", "AGO-DIC");
 
@@ -163,5 +168,30 @@ public class PeriodoServiceImpl implements PeriodoService {
         Periodo actualizado = periodoRepository.save(periodo);
 
         return Mapper.toDTO(actualizado);
+    }
+
+    @Override
+    @Transactional
+    public void eliminarPeriodo(String id) {
+        Periodo periodo = periodoRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo con id: " + id));
+
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mazatlan"));
+        boolean esPeriodoActual = configuracionRepository.findById("PERIODO")
+                .map(config -> id.equals(config.getValor()))
+                .orElse(false);
+
+        if (esPeriodoActual || periodo.getFechaInicio() == null || !hoy.isBefore(periodo.getFechaInicio())) {
+            throw new IllegalStateException(
+                    "Solo se puede eliminar un periodo que no ha sido activo previamente");
+        }
+
+        if (grupoRepository.existsByPeriodo_Id(id)) {
+            throw new IllegalStateException(
+                    "No se puede eliminar un periodo que tiene grupos asociados");
+        }
+
+        periodoRepository.delete(periodo);
     }
 }

@@ -12,4 +12,6 @@ public interface PeriodoService {
     PeriodoDTO nuevoPeriodo(PeriodoRequestDTO request);
 
     PeriodoDTO actualizarFechasPeriodo(String id, LocalDate fechaInicio, LocalDate fechaFin);
+
+    void eliminarPeriodo(String id);
 }
