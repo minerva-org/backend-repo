@@ -1,7 +1,8 @@
 package com.minerva.api.service;
 
 import java.time.Instant;
-
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -12,11 +13,15 @@ import com.minerva.api.User.Roles;
 import com.minerva.api.User.User;
 import com.minerva.api.security.RolAutorizacion;
 import com.minerva.api.mapper.Mapper;
+import com.minerva.api.model.Configuracion;
 import com.minerva.api.model.Grupo;
+import com.minerva.api.model.Periodo;
 import com.minerva.api.model.Persona;
 import com.minerva.api.model.Quiz;
 import com.minerva.api.model.QuizXPregunta;
+import com.minerva.api.repository.ConfiguracionRepository;
 import com.minerva.api.repository.GrupoRepository;
+import com.minerva.api.repository.PeriodoRepository;
 import com.minerva.api.repository.PersonaRepository;
 import com.minerva.api.repository.QuizRepository;
 import com.minerva.api.repository.QuizXPreguntaRepository;
@@ -34,6 +39,8 @@ public class QuizServiceImpl implements QuizService {
     private final GrupoRepository grupoRepository;
     private final PersonaRepository personaRepository;
     private final QuizXPreguntaRepository quizXPreguntaRepository;
+    private final ConfiguracionRepository configuracionRepository;
+    private final PeriodoRepository periodoRepository;
     private final PreguntaService preguntaService;
 
     private void validarLecturaGrupo(Grupo grupo, User usuario) {
@@ -137,6 +144,7 @@ public class QuizServiceImpl implements QuizService {
         Instant fechaInicio = quizDTO.getFechaInicio();
         Instant fechaFinalizacion = quizDTO.getFechaFinalizacion();
         validarFechas(fechaInicio, fechaFinalizacion);
+        validarFechasPeriodoActivo(fechaInicio, fechaFinalizacion);
 
         Quiz quiz = new Quiz();
         quiz.setId(id);
@@ -195,6 +203,7 @@ public class QuizServiceImpl implements QuizService {
                 ? quizDTO.getFechaFinalizacion()
                 : quiz.getFechaFinalizacion();
         validarFechas(fechaInicioDestino, fechaFinalizacionDestino);
+        validarFechasPeriodoActivo(fechaInicioDestino, fechaFinalizacionDestino);
 
         quiz.setNombre(nombreDestino);
         quiz.setGrupo(grupoDestino);
@@ -223,6 +232,55 @@ public class QuizServiceImpl implements QuizService {
         if (fechaInicio != null && fechaFinalizacion != null && !fechaInicio.isBefore(fechaFinalizacion)) {
             throw new IllegalArgumentException(
                     "La fecha de inicio debe ser anterior a la fecha de finalización");
+        }
+    }
+
+    private void validarFechasPeriodoActivo(Instant fechaInicio, Instant fechaFinalizacion) {
+
+        Configuracion configuracion = configuracionRepository.findById("PERIODO")
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró la configuración del periodo académico."));
+
+        if (configuracion.getValor() == null || configuracion.getValor().isBlank()) {
+            throw new IllegalArgumentException(
+                    "No hay un periodo académico activo configurado.");
+        }
+
+        Periodo periodoActivo = periodoRepository.findById(configuracion.getValor())
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo académico activo."));
+
+        System.out.println("ID periodo activo: " + periodoActivo.getId());
+        System.out.println("Fecha inicio periodo: " + periodoActivo.getFechaInicio());
+        System.out.println("Fecha fin periodo: " + periodoActivo.getFechaFin());
+
+        if (periodoActivo.getFechaInicio() == null ||
+                periodoActivo.getFechaFin() == null) {
+
+            throw new IllegalArgumentException(
+                    "El periodo académico configurado no tiene fechas de inicio y fin.");
+        }
+
+        if (fechaInicio == null || fechaFinalizacion == null) {
+            throw new IllegalArgumentException(
+                    "La fecha de apertura y de cierre son obligatorias.");
+        }
+
+        ZoneId zonaHoraria = ZoneId.of("America/Mexico_City");
+
+        LocalDate fechaInicioQuiz = fechaInicio.atZone(zonaHoraria).toLocalDate();
+        LocalDate fechaFinalizacionQuiz = fechaFinalizacion.atZone(zonaHoraria).toLocalDate();
+
+        if (fechaInicioQuiz.isBefore(periodoActivo.getFechaInicio())
+                || fechaInicioQuiz.isAfter(periodoActivo.getFechaFin())) {
+            throw new IllegalArgumentException(
+                    "La fecha de apertura debe estar dentro del periodo académico activo.");
+        }
+
+        if (fechaFinalizacionQuiz.isBefore(periodoActivo.getFechaInicio())
+                || fechaFinalizacionQuiz.isAfter(periodoActivo.getFechaFin())) {
+            throw new IllegalArgumentException(
+                    "La fecha de cierre debe estar dentro del periodo académico activo.");
         }
     }
 
