@@ -60,10 +60,13 @@ public class MetricsAssistantService {
                 context.put("entityName", statistics.path("entityName").asText());
                 context.set("statistics", statistics);
                 context.set("messages", objectMapper.valueToTree(messages));
+                if (request.enfoque() != null) {
+                        context.put("enfoque", request.enfoque());
+                }
 
                 LOGGER.log(Level.INFO,
-                                "MINERVA_METRICAS_SOLICITUD: scope={0}, entityId={1}, mensajes={2}",
-                                new Object[] { scope, request.entityId(), messages.size() });
+                                "MINERVA_METRICAS_SOLICITUD: scope={0}, entityId={1}, mensajes={2}, enfoque={3}",
+                                new Object[] { scope, request.entityId(), messages.size(), request.enfoque() });
 
                 JsonNode response = aiServiceClient.consultMetricsAssistant(context);
                 JsonNode answer = response.get("answer");
