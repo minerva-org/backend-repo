@@ -64,6 +64,7 @@ public class TemaServiceImpl implements TemaService {
         tema.setId(id);
         tema.setNombre(nombre);
         tema.setUnidad(unidad);
+        tema.setOrden(temaRepository.maxOrdenByUnidadId(unidadId) + 1);
 
         return toTemaDetailDto(temaRepository.save(tema));
     }
@@ -146,7 +147,7 @@ public class TemaServiceImpl implements TemaService {
             if (!unidadRepository.existsById(unidadId)) {
                 throw new EntityNotFoundException("Unidad no encontrada con el id: " + unidadId);
             }
-            temas = temaRepository.findByUnidadId(unidadId);
+            temas = temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidadId);
         }
         return temas.stream().map(this::toTemaDetailDto).toList();
     }

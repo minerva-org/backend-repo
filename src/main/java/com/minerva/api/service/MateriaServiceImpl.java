@@ -179,21 +179,23 @@ public class MateriaServiceImpl implements MateriaService{
     }
 
     private void copyNestedHierarchy(Materia sourceMateria, Materia targetMateria) {
-        List<Unidad> unidadesBase = unidadRepository.findByMateriaId(sourceMateria.getId());
+        List<Unidad> unidadesBase = unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc(sourceMateria.getId());
         for (Unidad unidadBase : unidadesBase) {
             Unidad unidadCopia = new Unidad();
             unidadCopia.setId(nextId());
             unidadCopia.setNombre(unidadBase.getNombre());
             unidadCopia.setActivo(unidadBase.getActivo());
+            unidadCopia.setOrden(unidadBase.getOrden());
             unidadCopia.setMateria(targetMateria);
             Unidad unidadGuardada = unidadRepository.save(unidadCopia);
 
-            List<Tema> temasBase = temaRepository.findByUnidadId(unidadBase.getId());
+            List<Tema> temasBase = temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidadBase.getId());
             for (Tema temaBase : temasBase) {
                 Tema temaCopia = new Tema();
                 temaCopia.setId(nextId());
                 temaCopia.setNombre(temaBase.getNombre());
                 temaCopia.setActivo(temaBase.getActivo());
+                temaCopia.setOrden(temaBase.getOrden());
                 temaCopia.setUnidad(unidadGuardada);
                 Tema temaGuardado = temaRepository.save(temaCopia);
 
@@ -234,10 +236,10 @@ public class MateriaServiceImpl implements MateriaService{
             return null;
         }
 
-        List<UnidadDTO> unidades = unidadRepository.findByMateriaId(materia.getId()).stream()
+        List<UnidadDTO> unidades = unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc(materia.getId()).stream()
             .map(unidad -> {
                 UnidadDTO unidadDto = Mapper.toDTO(unidad);
-                unidadDto.setTemas(temaRepository.findByUnidadId(unidad.getId()).stream()
+                unidadDto.setTemas(temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidad.getId()).stream()
                     .map(tema -> {
                         TemaDTO temaDto = Mapper.toDTO(tema);
                         temaDto.setConceptos(conceptoRepository.findByTemaId(tema.getId()).stream()
@@ -259,6 +261,7 @@ public class MateriaServiceImpl implements MateriaService{
             return;
         }
 
+        int ordenUnidad = 0;
         for (UnidadDTO unidadDTO : unidades) {
             if (unidadDTO == null) {
                 continue;
@@ -272,12 +275,14 @@ public class MateriaServiceImpl implements MateriaService{
             unidad.setId(unidadDTO.getId() == null || unidadDTO.getId().isBlank() ? UUID.randomUUID().toString() : unidadDTO.getId().trim());
             unidad.setNombre(nombreUnidad);
             unidad.setMateria(materia);
+            unidad.setOrden(++ordenUnidad);
             Unidad unidadGuardada = unidadRepository.save(unidad);
 
             if (unidadDTO.getTemas() == null || unidadDTO.getTemas().isEmpty()) {
                 continue;
             }
 
+            int ordenTema = 0;
             for (TemaDTO temaDTO : unidadDTO.getTemas()) {
                 if (temaDTO == null) {
                     continue;
@@ -291,6 +296,7 @@ public class MateriaServiceImpl implements MateriaService{
                 tema.setId(temaDTO.getId() == null || temaDTO.getId().isBlank() ? UUID.randomUUID().toString() : temaDTO.getId().trim());
                 tema.setNombre(nombreTema);
                 tema.setUnidad(unidadGuardada);
+                tema.setOrden(++ordenTema);
                 Tema temaGuardado = temaRepository.save(tema);
 
                 if (temaDTO.getConceptos() == null || temaDTO.getConceptos().isEmpty()) {

@@ -84,13 +84,15 @@ class MetricsAssistantServiceTest {
                                                 "GRUPO",
                                                 "GRP-1",
                                                 "Interpreta el desempeño",
-                                                List.of()),
+                                                List.of(),
+                                                "PLANEACION"),
                                 user);
 
                 ArgumentCaptor<JsonNode> request = ArgumentCaptor.forClass(JsonNode.class);
                 verify(aiServiceClient).consultMetricsAssistant(request.capture());
                 JsonNode sent = request.getValue();
                 assertEquals("GRUPO", sent.path("scope").asText());
+                assertEquals("PLANEACION", sent.path("enfoque").asText());
                 assertEquals("Grupo 1", sent.path("entityName").asText());
                 assertEquals(80.0,
                                 sent.path("statistics").path("metrics")

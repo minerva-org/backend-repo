@@ -28,4 +28,8 @@ public class Unidad {
 
     @Column (name = "activo")
     private Boolean activo = true;
+
+    /** Posición dentro de su materia, grupo o unidad; da el número mostrado ("Unidad 2"). */
+    @Column(name = "orden")
+    private Integer orden;
 }

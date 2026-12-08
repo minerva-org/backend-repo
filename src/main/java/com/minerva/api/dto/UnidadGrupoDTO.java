@@ -15,6 +15,9 @@ import lombok.NoArgsConstructor;
 public class UnidadGrupoDTO {
     private String id;
     private String nombre;
+
+    /** Número de unidad o tema dentro de su contenedor (1, 2, 3...). */
+    private Integer numero;
     private String idMateria;
     private String idGrupo;
     private String idUnidadOrigen;

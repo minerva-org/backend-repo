@@ -30,7 +30,7 @@ public class UnidadServiceImpl implements UnidadService{
     private UnidadDTO toUnidadDetailDto(Unidad unidad) {
         UnidadDTO dto = Mapper.toDTO(unidad);
         if (dto == null) return null;
-        dto.setTemas(temaRepository.findByUnidadId(unidad.getId()).stream()
+        dto.setTemas(temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidad.getId()).stream()
             .map(tema -> {
                 TemaDTO temaDto = Mapper.toDTO(tema);
                 temaDto.setConceptos(conceptoRepository.findByTemaId(tema.getId()).stream()
@@ -73,6 +73,7 @@ public class UnidadServiceImpl implements UnidadService{
         unidad.setId(id);
         unidad.setNombre(nombre);
         unidad.setMateria(materia);
+        unidad.setOrden(unidadRepository.maxOrdenByMateriaId(materiaId) + 1);
 
         return toUnidadDetailDto(unidadRepository.save(unidad));
     }
@@ -153,7 +154,7 @@ public class UnidadServiceImpl implements UnidadService{
             if (!materiaRepository.existsById(materiaId)) {
                 throw new EntityNotFoundException("Materia no encontrada con el id: " + materiaId);
             }
-            unidades = unidadRepository.findByMateriaId(materiaId);
+            unidades = unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc(materiaId);
         }
         return unidades.stream().map(this::toUnidadDetailDto).toList();
     }

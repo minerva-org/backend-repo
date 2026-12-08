@@ -12,7 +12,10 @@ import com.minerva.api.model.Tema;
 
 public interface TemaRepository extends JpaRepository<Tema, String> {
 
-    List<Tema> findByUnidadId(String unidadId);
+    List<Tema> findByUnidadIdOrderByOrdenAscIdAsc(String unidadId);
+
+    @Query("select coalesce(max(t.orden), 0) from Tema t where t.unidad.id = :unidadId")
+    int maxOrdenByUnidadId(@Param("unidadId") String unidadId);
 
     Optional<Tema> findFirstByNombreIgnoreCaseAndUnidadId(
             String nombre, String unidadId);

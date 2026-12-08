@@ -162,6 +162,7 @@ public class Mapper {
         return UnidadDTO.builder()
                 .id(unidad.getId())
                 .nombre(unidad.getNombre())
+                .numero(unidad.getOrden())
                 .idMateria(unidad.getMateria() != null ? unidad.getMateria().getId() : null)
                 .build();
     }
@@ -173,6 +174,7 @@ public class Mapper {
         return TemaDTO.builder()
                 .id(tema.getId())
                 .nombre(tema.getNombre())
+                .numero(tema.getOrden())
                 .unidadId(tema.getUnidad() != null ? tema.getUnidad().getId() : null)
                 .build();
     }

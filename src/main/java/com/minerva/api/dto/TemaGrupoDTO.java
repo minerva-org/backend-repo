@@ -16,6 +16,9 @@ public class TemaGrupoDTO {
     private String id;
     private String clave;
     private String nombre;
+
+    /** Número de unidad o tema dentro de su contenedor (1, 2, 3...). */
+    private Integer numero;
     private String idUnidadGrupo;
     private String idTemaOrigen;
     private Boolean activo;

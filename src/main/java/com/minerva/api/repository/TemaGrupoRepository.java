@@ -8,7 +8,7 @@ import com.minerva.api.model.TemaGrupo;
 
 public interface TemaGrupoRepository extends JpaRepository<TemaGrupo, String> {
 
-    List<TemaGrupo> findByUnidadGrupoIdAndActivoTrueOrderByIdAsc(String unidadGrupoId);
+    List<TemaGrupo> findByUnidadGrupoIdAndActivoTrueOrderByOrdenAscIdAsc(String unidadGrupoId);
 
     boolean existsByNombreIgnoreCaseAndUnidadGrupoId(String nombre, String unidadGrupoId);
 

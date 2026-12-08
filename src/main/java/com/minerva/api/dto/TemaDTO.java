@@ -14,6 +14,9 @@ import lombok.NoArgsConstructor;
 public class TemaDTO {
     private String id;
     private String nombre;
+
+    /** Número de unidad o tema dentro de su contenedor (1, 2, 3...). */
+    private Integer numero;
     private String unidadId;
     private List<ConceptoDTO> conceptos;
 }
