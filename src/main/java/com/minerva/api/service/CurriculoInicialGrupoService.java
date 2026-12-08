@@ -46,7 +46,7 @@ public class CurriculoInicialGrupoService {
             throw new IllegalArgumentException("La materia debe tener un id valido.");
         }
 
-        List<Unidad> unidades = unidadRepository.findByMateriaId(materia.getId())
+        List<Unidad> unidades = unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc(materia.getId())
                 .stream()
                 .filter(unidad -> Boolean.TRUE.equals(unidad.getActivo()))
                 .toList();
@@ -60,7 +60,7 @@ public class CurriculoInicialGrupoService {
                 throw new IllegalArgumentException(
                         "Toda unidad activa debe tener un nombre.");
             }
-            List<Tema> temas = temaRepository.findByUnidadId(unidad.getId())
+            List<Tema> temas = temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidad.getId())
                     .stream()
                     .filter(tema -> Boolean.TRUE.equals(tema.getActivo()))
                     .toList();
@@ -87,6 +87,7 @@ public class CurriculoInicialGrupoService {
             }
         }
 
+        int ordenUnidad = 0;
         for (Unidad unidad : unidades) {
             UnidadGrupo unidadGrupo = new UnidadGrupo();
             unidadGrupo.setId(UUID.randomUUID().toString());
@@ -94,20 +95,25 @@ public class CurriculoInicialGrupoService {
             unidadGrupo.setMateria(materia);
             unidadGrupo.setGrupo(grupo);
             unidadGrupo.setUnidadOrigen(unidad);
+            ordenUnidad = unidad.getOrden() != null ? unidad.getOrden() : ordenUnidad + 1;
+            unidadGrupo.setOrden(ordenUnidad);
             unidadGrupo.setActivo(true);
             unidadGrupo = unidadGrupoRepository.save(unidadGrupo);
 
-            List<Tema> temas = temaRepository.findByUnidadId(unidad.getId())
+            List<Tema> temas = temaRepository.findByUnidadIdOrderByOrdenAscIdAsc(unidad.getId())
                     .stream()
                     .filter(tema -> Boolean.TRUE.equals(tema.getActivo()))
                     .toList();
 
+            int ordenTema = 0;
             for (Tema tema : temas) {
                 TemaGrupo temaGrupo = new TemaGrupo();
                 temaGrupo.setId(UUID.randomUUID().toString());
                 temaGrupo.setNombre(tema.getNombre().trim());
                 temaGrupo.setUnidadGrupo(unidadGrupo);
                 temaGrupo.setTemaOrigen(tema);
+                ordenTema = tema.getOrden() != null ? tema.getOrden() : ordenTema + 1;
+                temaGrupo.setOrden(ordenTema);
                 temaGrupo.setActivo(true);
                 temaGrupo = temaGrupoRepository.save(temaGrupo);
 

@@ -15,7 +15,10 @@ public interface UnidadRepository extends JpaRepository<Unidad, String>{
 
     List<Unidad> findAll();
 
-    List<Unidad> findByMateriaId(String materiaId);
+    List<Unidad> findByMateriaIdOrderByOrdenAscIdAsc(String materiaId);
+
+    @Query("select coalesce(max(u.orden), 0) from Unidad u where u.materia.id = :materiaId")
+    int maxOrdenByMateriaId(@Param("materiaId") String materiaId);
 
     Optional<Unidad> findFirstByNombreIgnoreCaseAndMateriaId(
             String nombre, String materiaId);

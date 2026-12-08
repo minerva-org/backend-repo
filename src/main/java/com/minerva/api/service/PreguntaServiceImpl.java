@@ -113,6 +113,7 @@ public class PreguntaServiceImpl implements PreguntaService {
                             unidad.setId(UUID.randomUUID().toString());
                             unidad.setNombre(unidadGrupo.getNombre());
                             unidad.setMateria(materia);
+                            unidad.setOrden(unidadRepository.maxOrdenByMateriaId(materia.getId()) + 1);
                             unidad.setActivo(true);
                             return unidadRepository.save(unidad);
                         });
@@ -130,6 +131,7 @@ public class PreguntaServiceImpl implements PreguntaService {
                         tema.setId(UUID.randomUUID().toString());
                         tema.setNombre(temaGrupo.getNombre());
                         tema.setUnidad(resolvedUnidadBase);
+                        tema.setOrden(temaRepository.maxOrdenByUnidadId(resolvedUnidadBase.getId()) + 1);
                         tema.setActivo(true);
                         return temaRepository.save(tema);
                     });

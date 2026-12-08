@@ -83,7 +83,7 @@ class MateriaServiceImplTest {
 
         when(materiaRepository.existsById("MAT-001")).thenReturn(false);
         when(materiaRepository.existsByNombreIgnoreCaseAndPlantelIdIsNull("Matemáticas")).thenReturn(false);
-        when(unidadRepository.findByMateriaId("MAT-001")).thenReturn(Collections.emptyList());
+        when(unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc("MAT-001")).thenReturn(Collections.emptyList());
         when(materiaRepository.save(any(Materia.class))).thenAnswer(invocation -> {
             Materia materia = invocation.getArgument(0);
             materia.setId("MAT-001");
@@ -196,8 +196,8 @@ class MateriaServiceImplTest {
         conceptoPersistido.setId("CON-1");
         conceptoPersistido.setNombre("Industrialización");
 
-        when(unidadRepository.findByMateriaId("MAT-002")).thenReturn(List.of(unidadPersistida));
-        when(temaRepository.findByUnidadId("UNI-1")).thenReturn(List.of(temaPersistido));
+        when(unidadRepository.findByMateriaIdOrderByOrdenAscIdAsc("MAT-002")).thenReturn(List.of(unidadPersistida));
+        when(temaRepository.findByUnidadIdOrderByOrdenAscIdAsc("UNI-1")).thenReturn(List.of(temaPersistido));
         when(conceptoRepository.findByTemaId("TEM-1")).thenReturn(List.of(conceptoPersistido));
 
         MateriaDTO result = materiaService.saveMateria(dto, null);

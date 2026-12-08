@@ -56,7 +56,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
         buscarGrupo(grupoId);
 
         List<UnidadGrupoDTO> unidades = unidadGrupoRepository
-                .findByGrupoIdAndActivoTrueOrderByIdAsc(grupoId)
+                .findByGrupoIdAndActivoTrueOrderByOrdenAscIdAsc(grupoId)
                 .stream()
                 .map(this::toUnidadDetalle)
                 .toList();
@@ -82,7 +82,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
             throw new IllegalArgumentException("El curriculo es obligatorio");
         }
 
-        for (UnidadGrupo unidadGrupo : unidadGrupoRepository.findByGrupoIdAndActivoTrueOrderByIdAsc(grupoId)) {
+        for (UnidadGrupo unidadGrupo : unidadGrupoRepository.findByGrupoIdAndActivoTrueOrderByOrdenAscIdAsc(grupoId)) {
             unidadGrupo.setActivo(false);
             unidadGrupoRepository.save(unidadGrupo);
         }
@@ -91,6 +91,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
             curriculo.setUnidades(new ArrayList<>());
         }
 
+        int ordenUnidad = 0;
         for (UnidadGrupoDTO unidadDto : curriculo.getUnidades()) {
             if (unidadDto == null || unidadDto.getNombre() == null || unidadDto.getNombre().isBlank()) {
                 throw new IllegalArgumentException("Toda unidad debe tener nombre");
@@ -110,6 +111,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
             unidadGrupo.setMateria(grupo.getMateria());
             unidadGrupo.setUnidadOrigen(buscarUnidadOrigen(unidadDto.getIdUnidadOrigen()));
             unidadGrupo.setActivo(unidadDto.getActivo() == null || unidadDto.getActivo());
+            unidadGrupo.setOrden(++ordenUnidad);
             unidadGrupo = unidadGrupoRepository.save(unidadGrupo);
 
             reemplazarTemas(unidadGrupo, unidadDto.getTemas());
@@ -155,13 +157,14 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
 
     private void reemplazarTemas(UnidadGrupo unidadGrupo, List<TemaGrupoDTO> temasDtos) {
         for (TemaGrupo temaGrupo : temaGrupoRepository
-                .findByUnidadGrupoIdAndActivoTrueOrderByIdAsc(unidadGrupo.getId())) {
+                .findByUnidadGrupoIdAndActivoTrueOrderByOrdenAscIdAsc(unidadGrupo.getId())) {
             temaGrupo.setActivo(false);
             temaGrupoRepository.save(temaGrupo);
         }
 
         if (temasDtos == null) return;
 
+        int ordenTema = 0;
         for (TemaGrupoDTO temaDto : temasDtos) {
             if (temaDto == null || temaDto.getNombre() == null || temaDto.getNombre().isBlank()) {
                 throw new IllegalArgumentException("Todo tema debe tener nombre");
@@ -181,6 +184,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
             temaGrupo.setUnidadGrupo(unidadGrupo);
             temaGrupo.setTemaOrigen(buscarTemaOrigen(temaDto.getIdTemaOrigen()));
             temaGrupo.setActivo(temaDto.getActivo() == null || temaDto.getActivo());
+            temaGrupo.setOrden(++ordenTema);
             temaGrupo = temaGrupoRepository.save(temaGrupo);
 
             reemplazarConceptos(temaGrupo, temaDto.getConceptos());
@@ -247,7 +251,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
 
     private UnidadGrupoDTO toUnidadDetalle(UnidadGrupo unidadGrupo) {
         List<TemaGrupoDTO> temas = temaGrupoRepository
-                .findByUnidadGrupoIdAndActivoTrueOrderByIdAsc(unidadGrupo.getId())
+                .findByUnidadGrupoIdAndActivoTrueOrderByOrdenAscIdAsc(unidadGrupo.getId())
                 .stream()
                 .map(this::toTemaDetalle)
                 .toList();
@@ -255,6 +259,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
         return UnidadGrupoDTO.builder()
                 .id(unidadGrupo.getId())
                 .nombre(unidadGrupo.getNombre())
+                .numero(unidadGrupo.getOrden())
                 .idMateria(unidadGrupo.getMateria() != null ? unidadGrupo.getMateria().getId() : null)
                 .idGrupo(unidadGrupo.getGrupo().getId())
                 .idUnidadOrigen(unidadGrupo.getUnidadOrigen() != null
@@ -276,6 +281,7 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
                 .id(temaGrupo.getId())
                 .clave(temaGrupo.getClave())
                 .nombre(temaGrupo.getNombre())
+                .numero(temaGrupo.getOrden())
                 .idUnidadGrupo(temaGrupo.getUnidadGrupo().getId())
                 .idTemaOrigen(temaGrupo.getTemaOrigen() != null
                         ? temaGrupo.getTemaOrigen().getId()
