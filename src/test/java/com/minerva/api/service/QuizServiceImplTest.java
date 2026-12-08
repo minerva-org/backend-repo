@@ -3,10 +3,12 @@ package com.minerva.api.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,14 +22,19 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.minerva.api.User.Roles;
+import com.minerva.api.model.Configuracion;
 import com.minerva.api.model.Grupo;
+import com.minerva.api.model.Periodo;
 import com.minerva.api.model.Persona;
 import com.minerva.api.model.Pregunta;
 import com.minerva.api.model.Quiz;
 import com.minerva.api.model.Plantel;
 import com.minerva.api.User.User;
+import com.minerva.api.dto.QuizDTO;
 import com.minerva.api.model.QuizXPregunta;
+import com.minerva.api.repository.ConfiguracionRepository;
 import com.minerva.api.repository.GrupoRepository;
+import com.minerva.api.repository.PeriodoRepository;
 import com.minerva.api.repository.PersonaRepository;
 import com.minerva.api.repository.QuizRepository;
 import com.minerva.api.repository.QuizXPreguntaRepository;
@@ -50,6 +57,12 @@ class QuizServiceImplTest {
     @Mock
     private PreguntaService preguntaService;
 
+    @Mock
+    private ConfiguracionRepository configuracionRepository;
+
+    @Mock
+    private PeriodoRepository periodoRepository;
+
     @InjectMocks
     private QuizServiceImpl quizService;
 
@@ -64,6 +77,21 @@ class QuizServiceImplTest {
                         "usuario-test",
                         null,
                         "ROLE_" + rol.name()));
+    }
+
+    private void prepararPeriodoActivo() {
+        Configuracion configuracion = new Configuracion();
+        configuracion.setValor("PER-2026");
+
+        Periodo periodo = new Periodo();
+        periodo.setFechaInicio(LocalDate.of(2026, 8, 1));
+        periodo.setFechaFin(LocalDate.of(2026, 12, 31));
+
+        when(configuracionRepository.findById("PERIODO"))
+                .thenReturn(Optional.of(configuracion));
+
+        when(periodoRepository.findById("PER-2026"))
+                .thenReturn(Optional.of(periodo));
     }
 
     @Test
@@ -115,8 +143,7 @@ class QuizServiceImplTest {
         grupo.setId("G-1");
         grupo.setPlantel(plantel);
 
-        com.minerva.api.dto.QuizDTO dto =
-                com.minerva.api.dto.QuizDTO.builder().grupoId("G-1").build();
+        com.minerva.api.dto.QuizDTO dto = com.minerva.api.dto.QuizDTO.builder().grupoId("G-1").build();
 
         when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
 
@@ -193,8 +220,7 @@ class QuizServiceImplTest {
         Grupo grupo = new Grupo();
         grupo.setId("G-1");
 
-        com.minerva.api.dto.QuizDTO dto =
-                com.minerva.api.dto.QuizDTO.builder().grupoId("G-1").build();
+        com.minerva.api.dto.QuizDTO dto = com.minerva.api.dto.QuizDTO.builder().grupoId("G-1").build();
 
         when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
 
@@ -307,5 +333,120 @@ class QuizServiceImplTest {
         verify(preguntaService).deletePregunta("P-1");
         verify(quizXPreguntaRepository).deleteAll(List.of(relacion));
         verify(quizRepository).delete(quiz);
+    }
+
+    @Test
+    void saveQuiz_shouldAllowDatesInsideActivePeriod() {
+        prepararPeriodoActivo();
+
+        Grupo grupo = new Grupo();
+        grupo.setId("G-1");
+
+        QuizDTO dto = QuizDTO.builder()
+                .id("Q-1")
+                .nombre("Quiz de prueba")
+                .grupoId("G-1")
+                .fechaInicio(Instant.parse("2026-08-15T18:00:00Z"))
+                .fechaFinalizacion(Instant.parse("2026-08-20T18:00:00Z"))
+                .build();
+
+        when(quizRepository.existsById("Q-1")).thenReturn(false);
+        when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
+        when(quizRepository.existsByNombreIgnoreCaseAndGrupoId("Quiz de prueba", "G-1"))
+                .thenReturn(false);
+        when(quizRepository.save(any(Quiz.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        QuizDTO resultado = quizService.saveQuiz(dto);
+
+        assertEquals("Q-1", resultado.getId());
+        verify(quizRepository).save(any(Quiz.class));
+    }
+
+    @Test
+    void saveQuiz_shouldRejectOpeningDateBeforeActivePeriod() {
+        prepararPeriodoActivo();
+
+        Grupo grupo = new Grupo();
+        grupo.setId("G-1");
+
+        QuizDTO dto = QuizDTO.builder()
+                .id("Q-1")
+                .nombre("Quiz de prueba")
+                .grupoId("G-1")
+                .fechaInicio(Instant.parse("2026-07-15T18:00:00Z"))
+                .fechaFinalizacion(Instant.parse("2026-08-20T18:00:00Z"))
+                .build();
+
+        when(quizRepository.existsById("Q-1")).thenReturn(false);
+        when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
+        when(quizRepository.existsByNombreIgnoreCaseAndGrupoId("Quiz de prueba", "G-1"))
+                .thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.saveQuiz(dto));
+
+        assertEquals(
+                "La fecha de apertura debe estar dentro del periodo académico activo.",
+                exception.getMessage());
+
+        verify(quizRepository, org.mockito.Mockito.never()).save(any(Quiz.class));
+    }
+
+    @Test
+    void saveQuiz_shouldRejectClosingDateAfterActivePeriod() {
+        prepararPeriodoActivo();
+
+        Grupo grupo = new Grupo();
+        grupo.setId("G-1");
+
+        QuizDTO dto = QuizDTO.builder()
+                .id("Q-1")
+                .nombre("Quiz de prueba")
+                .grupoId("G-1")
+                .fechaInicio(Instant.parse("2026-12-15T18:00:00Z"))
+                .fechaFinalizacion(Instant.parse("2027-01-05T18:00:00Z"))
+                .build();
+
+        when(quizRepository.existsById("Q-1")).thenReturn(false);
+        when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
+        when(quizRepository.existsByNombreIgnoreCaseAndGrupoId("Quiz de prueba", "G-1"))
+                .thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.saveQuiz(dto));
+
+        assertEquals(
+                "La fecha de cierre debe estar dentro del periodo académico activo.",
+                exception.getMessage());
+
+        verify(quizRepository, org.mockito.Mockito.never()).save(any(Quiz.class));
+    }
+
+    @Test
+    void saveQuiz_shouldRejectNullDates() {
+        prepararPeriodoActivo();
+
+        Grupo grupo = new Grupo();
+        grupo.setId("G-1");
+
+        QuizDTO dto = QuizDTO.builder()
+                .id("Q-1")
+                .nombre("Quiz de prueba")
+                .grupoId("G-1")
+                .build();
+
+        when(quizRepository.existsById("Q-1")).thenReturn(false);
+        when(grupoRepository.findById("G-1")).thenReturn(Optional.of(grupo));
+        when(quizRepository.existsByNombreIgnoreCaseAndGrupoId("Quiz de prueba", "G-1"))
+                .thenReturn(false);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.saveQuiz(dto));
+
+        verify(quizRepository, org.mockito.Mockito.never()).save(any(Quiz.class));
     }
 }
