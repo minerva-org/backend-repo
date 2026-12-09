@@ -143,6 +143,12 @@ public class SecurityConfig {
                                                                 "DIRECTOR_GENERAL", "ROLE_DIRECTOR_GENERAL",
                                                                 "DIRECTOR_PLANTEL", "ROLE_DIRECTOR_PLANTEL",
                                                                 "COORDINADOR", "ROLE_COORDINADOR")
+                                                .requestMatchers(HttpMethod.PUT, "/api/personas/**")
+                                                .hasAnyAuthority(
+                                                                "DEV", "ROLE_DEV",
+                                                                "DIRECTOR_GENERAL", "ROLE_DIRECTOR_GENERAL",
+                                                                "DIRECTOR_PLANTEL", "ROLE_DIRECTOR_PLANTEL",
+                                                                "COORDINADOR", "ROLE_COORDINADOR")
                                                 .requestMatchers(HttpMethod.DELETE, "/api/personas/**")
                                                 .hasAnyAuthority(
                                                                 "DEV", "ROLE_DEV",
