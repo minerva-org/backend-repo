@@ -131,7 +131,7 @@ try {
 }
 
 # El intervalo de consulta agrega hasta $IntervaloSegundos de error a cada medición.
-$filas = $tareas | ForEach-Object {
+$filas = @($tareas | ForEach-Object {
     [pscustomobject]@{
         '#'          = $_.Numero
         'Fila (s)'   = Get-Segundos $_.Creada $(if ($_.Procesando) { $_.Procesando } else { $_.Fin })
@@ -141,7 +141,7 @@ $filas = $tareas | ForEach-Object {
         'Estado'     = $_.Estado
         'Detalle'    = $_.Detalle
     }
-}
+})
 $filas | Format-Table -AutoSize
 
 $completadas = @($filas | Where-Object { $_.Estado -eq 'COMPLETADA' })
