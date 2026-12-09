@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.minerva.api.dto.ConfiguracionDTO;
@@ -56,38 +57,92 @@ public class ConfiguracionServiceImpl implements ConfiguracionService {
     }
 
     @Override
+    @Transactional
     public ConfiguracionDTO cambiarPeriodoActual(String periodoId) {
-        if (periodoId == null)
-            throw new IllegalArgumentException("El periodo es obligatorio para el cambio");
 
-        Periodo periodoGuardar = periodoRepository.findById(periodoId)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "No se encontró un periodo con el siguiente ID: " + periodoId));
-
-        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mazatlan"));
-
-        if (hoy.isBefore(periodoGuardar.getFechaInicio()) || hoy.isAfter(periodoGuardar.getFechaFin())) {
-            throw new IllegalStateException(
-                    "No se puede activar un periodo antes de su fecha de inicio o después de su fecha de finalización");
+        if (periodoId == null || periodoId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El periodo es obligatorio para el cambio");
         }
 
         Configuracion configPeriodo = configuracionRepository.findById("PERIODO")
-                .orElseThrow(() -> new EntityNotFoundException("Esa configuracion no ha sido agregada"));
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No existe la configuración PERIODO"));
 
-        Periodo periodoAnterior = periodoRepository.findById(configPeriodo.getValor())
-            .orElseThrow(() -> new EntityNotFoundException("No se encontró el periodo actual"));
+        String periodoAnteriorId = configPeriodo.getValor();
 
-        String descripcion = periodoGuardar.getDescripcion() + " " + periodoGuardar.getCurso();
+        if (periodoAnteriorId == null || periodoAnteriorId.isBlank()) {
+            throw new IllegalStateException(
+                    "No existe un periodo activo actualmente");
+        }
 
+        if (periodoId.equals(periodoAnteriorId)) {
+            return Mapper.toDTO(configPeriodo);
+        }
 
+        Periodo periodoAnterior = periodoRepository.findById(periodoAnteriorId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo actual"));
+
+        Periodo periodoNuevo = periodoRepository.findById(periodoId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No se encontró el periodo solicitado"));
+
+        if (periodoAnterior.getFechaFin() == null) {
+            throw new IllegalStateException(
+                    "El periodo actual no tiene fecha de finalización configurada");
+        }
+
+        if (periodoNuevo.getFechaInicio() == null ||
+                periodoNuevo.getFechaFin() == null) {
+            throw new IllegalStateException(
+                    "El siguiente periodo no tiene fechas configuradas");
+        }
+
+        if (!periodoNuevo.getFechaInicio().isBefore(periodoNuevo.getFechaFin())
+                && !periodoNuevo.getFechaInicio().equals(periodoNuevo.getFechaFin())) {
+            throw new IllegalStateException(
+                    "Las fechas del periodo solicitado no son válidas");
+        }
+
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mazatlan"));
+
+        if (periodoNuevo.getFechaFin().isBefore(hoy)) {
+            throw new IllegalStateException(
+                    "No se puede activar un periodo que ya finalizó");
+        }
+
+        // Buscar el periodo inmediatamente posterior al actual.
+        Periodo siguientePeriodo = periodoRepository.findAll()
+                .stream()
+                .filter(periodo -> periodo.getFechaInicio() != null)
+                .filter(periodo -> periodo.getFechaFin() != null)
+                .filter(periodo -> periodo.getFechaInicio().isAfter(periodoAnterior.getFechaFin()))
+                .sorted((a, b) -> a.getFechaInicio().compareTo(b.getFechaInicio()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe un siguiente periodo académico configurado"));
+
+        // Impedir saltar periodos.
+        if (!siguientePeriodo.getId().equals(periodoNuevo.getId())) {
+            throw new IllegalStateException(
+                    "Solo puedes cambiar al siguiente periodo académico: "
+                            + siguientePeriodo.getDescripcion() + " "
+                            + siguientePeriodo.getCurso());
+        }
+
+        // Desactivar los grupos del periodo anterior.
         grupoService.desactivarGruposCambioPeriodo(periodoAnterior);
 
-        configPeriodo.setDescripcion(descripcion);
-        configPeriodo.setValor(periodoGuardar.getId());
+        configPeriodo.setDescripcion(
+                periodoNuevo.getDescripcion() + " " + periodoNuevo.getCurso());
+
+        configPeriodo.setValor(periodoNuevo.getId());
         configPeriodo.setFechaActualizacion(Instant.now());
+
         configuracionRepository.save(configPeriodo);
 
-        return Mapper.toDTO(configPeriodo); 
+        return Mapper.toDTO(configPeriodo);
     }
 
     @Override

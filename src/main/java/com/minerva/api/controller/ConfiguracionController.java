@@ -1,3 +1,4 @@
+
 package com.minerva.api.controller;
 
 import java.util.List;
@@ -18,29 +19,28 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @RequestMapping("api/config")
 public class ConfiguracionController {
+
     private final ConfiguracionService configuracionService;
-    private final String configuracionPeriodoId = "PERIODO";
+
+    private static final String CONFIGURACION_PERIODO_ID = "PERIODO";
 
     @GetMapping("/periodo-actual")
     public ResponseEntity<ConfiguracionDTO> findPeriodoActual() {
-        return ResponseEntity.ok(configuracionService.findConfiguracionById(configuracionPeriodoId));
+        return ResponseEntity.ok(
+                configuracionService.findConfiguracionById(
+                        CONFIGURACION_PERIODO_ID));
     }
 
     @PatchMapping("/cambiar-periodo/{periodoId}")
-    public ResponseEntity<ConfiguracionDTO> cambiarPeriodoActual(@PathVariable String periodoId) {
-        ConfiguracionDTO config = configuracionService.cambiarPeriodoActual(periodoId);
-        return ResponseEntity.ok(config);
+    public ResponseEntity<ConfiguracionDTO> cambiarPeriodoActual(
+            @PathVariable String periodoId) {
+
+        return ResponseEntity.ok(
+                configuracionService.cambiarPeriodoActual(periodoId));
     }
 
     @GetMapping
     public ResponseEntity<List<ConfiguracionDTO>> findAllConfiguraciones() {
         return ResponseEntity.ok(configuracionService.findAll());
     }
-
-    @PatchMapping("/desactivar-periodo")
-    public ResponseEntity<ConfiguracionDTO> desactivarPeriodoActual() {
-        return ResponseEntity.ok(
-                configuracionService.desactivarPeriodoActual());
-    }
-
 }
