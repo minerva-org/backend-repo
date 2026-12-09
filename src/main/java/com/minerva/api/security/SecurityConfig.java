@@ -284,6 +284,7 @@ public class SecurityConfig {
                                                 sessionManager -> sessionManager
                                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                                 .authenticationProvider(authProvider)
+                                .addFilterBefore(new RateLimitFilter(), UsernamePasswordAuthenticationFilter.class)
                                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                                 .build();
         }
