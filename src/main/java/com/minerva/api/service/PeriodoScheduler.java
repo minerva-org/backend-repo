@@ -39,46 +39,38 @@ public class PeriodoScheduler {
 
         LocalDate hoy = LocalDate.now(ZONA_HORARIA);
 
-        // Obtener periodos cuya fecha de inicio ya llegó
         List<Periodo> periodosIniciados = periodoRepository
                 .findByFechaInicioLessThanEqualOrderByFechaInicioDesc(hoy);
 
-        // Buscar el periodo activo
         Periodo periodoCorrespondiente = periodosIniciados.stream()
+                .filter(periodo -> periodo.getFechaInicio() != null &&
+                        periodo.getFechaFin() != null)
                 .filter(periodo -> !periodo.getFechaFin().isBefore(hoy))
                 .findFirst()
                 .orElse(null);
 
-        // Si no hay un periodo vigente, conservar el actual
+        // Si no existe un periodo vigente, conservamos el actual.
         if (periodoCorrespondiente == null) {
             return;
         }
 
-        Configuracion configuracionPeriodo = configuracionRepository.findById("PERIODO")
+        Configuracion configuracionPeriodo = configuracionRepository
+                .findById("PERIODO")
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe la configuración PERIODO"));
 
-        // Evitar actualizar si ya está activo
+        // Evitar transiciones innecesarias.
         if (periodoCorrespondiente.getId()
                 .equals(configuracionPeriodo.getValor())) {
             return;
         }
 
-        // Activar el nuevo periodo
-        configuracionService.cambiarPeriodoActual(periodoCorrespondiente.getId());
-        // configuracionPeriodo.setValor(periodoCorrespondiente.getId());
+        // El servicio realiza la transición y guarda la configuración.
+        configuracionService.cambiarPeriodoActual(
+                periodoCorrespondiente.getId());
 
-        // configuracionPeriodo.setDescripcion(
-        //         periodoCorrespondiente.getDescripcion()
-        //                 + " "
-        //                 + periodoCorrespondiente.getCurso());
-
-        // configuracionPeriodo.setFechaActualizacion(
-        //         java.time.Instant.now());
-
-
-
-        configuracionRepository.save(configuracionPeriodo);
-
+        log.info("Periodo académico cambiado automáticamente a: {} {}",
+                periodoCorrespondiente.getDescripcion(),
+                periodoCorrespondiente.getCurso());
     }
 }
