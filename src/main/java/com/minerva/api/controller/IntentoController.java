@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.minerva.api.User.User;
+import com.minerva.api.dto.CambioPantallaRequestDTO;
 import com.minerva.api.dto.IntentoDTO;
 import com.minerva.api.dto.RespuestaRequestDTO;
 import com.minerva.api.dto.AlumnoDesgloseDTO;
@@ -38,6 +39,17 @@ public class IntentoController {
                         @AuthenticationPrincipal User user) {
                 return ResponseEntity.ok(
                                 intentoService.responder(quizId, intentoId, user.getPersona().getId(), body));
+        }
+
+        /** Un cambio de pantalla del alumno; se registra al momento en el servidor. */
+        @PostMapping("/{intentoId}/cambios-pantalla")
+        public ResponseEntity<Void> registrarCambioPantalla(@PathVariable String quizId,
+                        @PathVariable String intentoId,
+                        @RequestBody CambioPantallaRequestDTO body,
+                        @AuthenticationPrincipal User user) {
+                intentoService.registrarCambioPantalla(quizId, intentoId, user.getPersona().getId(),
+                                body == null ? null : body.getPreguntaId());
+                return ResponseEntity.noContent().build();
         }
 
         @PostMapping("/{intentoId}/finalizar")

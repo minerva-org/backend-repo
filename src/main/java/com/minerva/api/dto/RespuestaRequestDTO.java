@@ -12,5 +12,6 @@ import lombok.NoArgsConstructor;
 public class RespuestaRequestDTO {
         private String preguntaId;
         private String opcionId;
-        private int cambiosPantalla;
+        /** Ya no se usa: el servidor registra los cambios de pantalla al momento. */
+        private Integer cambiosPantalla;
     }

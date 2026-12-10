@@ -39,6 +39,10 @@ public class Intento {
     @Column (name = "fecha_envio")
     private Instant fechaEnvio;
 
+    /** Cambios de pantalla de la pregunta actual (aún sin responder). */
+    @Column (name = "cambios_pantalla_actual", nullable = false)
+    private int cambiosPantallaActual;
+
     @PrePersist
     private void generarId() {
         if (id == null) id = UUID.randomUUID().toString();

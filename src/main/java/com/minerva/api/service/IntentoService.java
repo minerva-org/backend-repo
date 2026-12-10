@@ -99,6 +99,7 @@ public class IntentoService {
     @Transactional
     public IntentoDTO responder(String quizId, String intentoId, String alumnoId,
             RespuestaRequestDTO body) {
+        intentoRepository.lockById(intentoId);
         Intento intento = cargarIntento(quizId, intentoId, alumnoId);
         Quiz quiz = intento.getQuiz();
 
@@ -132,11 +133,42 @@ public class IntentoService {
         detalle.setIntento(intento);
         detalle.setPregunta(actual);
         detalle.setOpcionSeleccionada(opcion);
-        detalle.setCambiosPantalla(body.getCambiosPantalla());
+        // El conteo es el que el servidor fue registrando; el del cliente solo
+        // cuenta si es mayor (clientes viejos que aún lo mandan).
+        int delCliente = body.getCambiosPantalla() == null ? 0 : Math.max(0, body.getCambiosPantalla());
+        detalle.setCambiosPantalla(Math.max(intento.getCambiosPantallaActual(), delCliente));
+        intento.setCambiosPantallaActual(0);
+        intentoRepository.save(intento);
         detalle.setEsCorrecto(opcion != null && Boolean.TRUE.equals(opcion.getEsCorrecta()));
         detalleRepository.save(detalle);
 
         return construirRespuesta(intento, respondidas + 1, total);
+    }
+
+    /**
+     * Suma un cambio de pantalla. Si es la pregunta actual queda pendiente en el
+     * intento hasta que la responda; si ya la respondió (estaba revisándola), se
+     * suma a su detalle. Con el intento cerrado no hace nada.
+     */
+    @Transactional
+    public void registrarCambioPantalla(String quizId, String intentoId, String alumnoId,
+            String preguntaId) {
+        intentoRepository.lockById(intentoId);
+        Intento intento = cargarIntento(quizId, intentoId, alumnoId);
+        if (intento.getFechaEnvio() != null || vencido(intento.getQuiz())) {
+            return;
+        }
+        Optional<IntentoDetalle> respondida = preguntaId == null || preguntaId.isBlank()
+                ? Optional.empty()
+                : detalleRepository.findByIntentoIdAndPreguntaId(intentoId, preguntaId);
+        if (respondida.isPresent()) {
+            IntentoDetalle detalle = respondida.get();
+            detalle.setCambiosPantalla(detalle.getCambiosPantalla() + 1);
+            detalleRepository.save(detalle);
+            return;
+        }
+        intento.setCambiosPantallaActual(intento.getCambiosPantallaActual() + 1);
+        intentoRepository.save(intento);
     }
 
     @Transactional
@@ -211,6 +243,12 @@ public class IntentoService {
                 .collect(Collectors.toSet());
 
         List<QuizXPregunta> preguntas = quizXPreguntaRepository.findByQuizIdOrderByIdAsc(intento.getQuiz().getId());
+        // Los cambios pendientes son de la pregunta que tenía abierta al cerrarse.
+        String abierta = ordenDelIntento(intento.getId(), preguntas).stream()
+                .map(Pregunta::getId)
+                .filter(id -> !respondidas.contains(id))
+                .findFirst()
+                .orElse(null);
 
         for (QuizXPregunta qp : preguntas) {
             if (!respondidas.contains(qp.getPregunta().getId())) {
@@ -218,9 +256,13 @@ public class IntentoService {
                 enBlanco.setIntento(intento);
                 enBlanco.setPregunta(qp.getPregunta());
                 enBlanco.setEsCorrecto(false);
+                if (qp.getPregunta().getId().equals(abierta)) {
+                    enBlanco.setCambiosPantalla(intento.getCambiosPantallaActual());
+                }
                 detalleRepository.save(enBlanco);
             }
         }
+        intento.setCambiosPantallaActual(0);
 
         Instant limite = intento.getQuiz().getFechaFinalizacion();
         Instant ahora = Instant.now();

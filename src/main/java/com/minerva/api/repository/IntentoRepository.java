@@ -6,10 +6,16 @@ import java.util.Collection;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.minerva.api.model.Intento;
 
 public interface IntentoRepository extends JpaRepository<Intento, String> {
+    /** Serializa respuestas y cambios de pantalla de un mismo intento. */
+    @Query(value = "SELECT id FROM intentos WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockById(@Param("id") String id);
+
     boolean existsByQuizIdAndAlumnoId(String quizId, String alumnoId);
 
     Optional<Intento> findByQuizIdAndAlumnoId(String quizId, String alumnoId);
