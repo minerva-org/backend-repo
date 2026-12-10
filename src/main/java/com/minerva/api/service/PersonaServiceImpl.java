@@ -27,6 +27,7 @@ import com.minerva.api.security.RolAutorizacion;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
@@ -47,6 +48,7 @@ public class PersonaServiceImpl implements PersonaService {
     private final PlantelRepository plantelRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EntityManager entityManager;
 
     private Long obtenerPlantelUsuario(User usuario) {
         return usuario != null && usuario.getPersona() != null
@@ -295,7 +297,33 @@ public class PersonaServiceImpl implements PersonaService {
         // username NO se actualiza aquí — es un cambio de cuenta, no de datos de
         // persona
 
-        PersonaResponseDTO resultado = Mapper.toDTO(personaRepository.save(persona));
+        persona = personaRepository.save(persona);
+
+        // Docentes y coordinadores sembrados sin fila en "docentes" se cargan como
+        // Persona simple y la carrera y el título se perderían; se crea la fila.
+        Roles rolFinal = persona.getRol();
+        boolean traeDatosDocente = dto.getCarrera() != null || dto.getTituloEdu() != null;
+        if (traeDatosDocente
+                && !(persona instanceof Docente)
+                && !(persona instanceof Alumno)
+                && (rolFinal == Roles.DOCENTE || rolFinal == Roles.COORDINADOR)) {
+            entityManager.flush();
+            entityManager.createNativeQuery("""
+                    INSERT INTO docentes (id, carrera, titulo_edu)
+                    VALUES (:id, :carrera, :titulo)
+                    ON CONFLICT (id) DO UPDATE
+                    SET carrera = EXCLUDED.carrera, titulo_edu = EXCLUDED.titulo_edu
+                    """)
+                    .setParameter("id", personaId)
+                    .setParameter("carrera", limpiar(dto.getCarrera()))
+                    .setParameter("titulo", limpiar(dto.getTituloEdu()))
+                    .executeUpdate();
+            entityManager.clear();
+            persona = personaRepository.findById(personaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Persona no encontrada con el id: " + personaId));
+        }
+
+        PersonaResponseDTO resultado = Mapper.toDTO(persona);
         userRepository.findByPersonaId(personaId).ifPresent(u -> resultado.setUsername(u.getUsername()));
         return resultado;
     }

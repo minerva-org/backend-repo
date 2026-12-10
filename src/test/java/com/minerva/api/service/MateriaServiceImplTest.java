@@ -464,6 +464,26 @@ class MateriaServiceImplTest {
         verify(unidadRepository, never()).cambiarEstadoPorMateria(any(), anyBoolean());
     }
 
+    // Input: Coordinador intenta editar una materia de tronco común para su plantel.
+    // Resultado esperado: HTTP 403 y no se crea copia del plantel.
+    @Test
+    void updateMateria_shouldRejectCommonCoreMateriaForCampusRole() {
+        Materia materia = new Materia();
+        materia.setId("MAT-COMMON");
+        materia.setPlantelId(null);
+        User coordinador = usuario(Roles.COORDINADOR, 7L);
+        when(materiaRepository.findById("MAT-COMMON")).thenReturn(Optional.of(materia));
+        MateriaDTO dto = MateriaDTO.builder().nombre("Cálculo Integral").build();
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> materiaService.updateMateria("MAT-COMMON", dto, 7L, coordinador));
+
+        assertEquals(403, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("tronco común"));
+        verify(materiaRepository, never()).save(any());
+    }
+
     // Input: Director de Plantel intenta desactivar materia de otro plantel.
     // Resultado esperado: HTTP 403 y sin persistencia.
     @Test

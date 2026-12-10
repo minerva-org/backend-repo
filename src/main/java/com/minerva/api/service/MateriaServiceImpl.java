@@ -425,11 +425,10 @@ public class MateriaServiceImpl implements MateriaService{
                             HttpStatus.FORBIDDEN,
                             "No tienes un plantel asignado.");
                 }
-                if (materia.getPlantelId() == null
-                        && (materiaDTO.getActivo() != null || plantelId == null)) {
+                if (materia.getPlantelId() == null) {
                     throw new ResponseStatusException(
                             HttpStatus.FORBIDDEN,
-                            "No puedes modificar directamente una materia de tronco común.");
+                            "Las materias de tronco común son de solo lectura; duplícala para personalizarla.");
                 }
                 if (materia.getPlantelId() != null
                         && !materia.getPlantelId().equals(plantelUsuario)) {
