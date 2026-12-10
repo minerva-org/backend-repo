@@ -9,7 +9,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -117,7 +116,7 @@ public class IntentoService {
             throw new IllegalStateException("Ya respondiste todas las preguntas; finaliza el intento");
         }
 
-        Pregunta actual = preguntaEnPosicion(quizId, respondidas);
+        Pregunta actual = preguntaActual(intento);
         if (!actual.getId().equals(body.getPreguntaId())) {
             throw new IllegalArgumentException("Esa no es la pregunta actual");
         }
@@ -229,13 +228,29 @@ public class IntentoService {
         intentoRepository.save(intento);
     }
 
-    private Pregunta preguntaEnPosicion(String quizId, int posicion) {
-        List<QuizXPregunta> fila = quizXPreguntaRepository
-                .findByQuizIdOrderByIdAsc(quizId, PageRequest.of(posicion, 1));
-        if (fila.isEmpty()) {
-            throw new IllegalStateException("No se encontró la pregunta en la posición " + (posicion + 1));
-        }
-        return fila.get(0).getPregunta();
+    /**
+     * Orden de las preguntas para un intento: aleatorio entre alumnos, pero fijo
+     * para el mismo intento (la semilla es su id), así al reanudar no cambia.
+     */
+    static List<Pregunta> ordenDelIntento(String intentoId, List<QuizXPregunta> filas) {
+        List<Pregunta> orden = new ArrayList<>(filas.stream()
+                .map(QuizXPregunta::getPregunta)
+                .toList());
+        Collections.shuffle(orden, new Random(("preguntas:" + intentoId).hashCode()));
+        return orden;
+    }
+
+    /** Primera pregunta sin responder según el orden del intento. */
+    private Pregunta preguntaActual(Intento intento) {
+        Set<String> respondidas = detalleRepository.findByIntentoId(intento.getId()).stream()
+                .map(d -> d.getPregunta().getId())
+                .collect(Collectors.toSet());
+        return ordenDelIntento(intento.getId(),
+                quizXPreguntaRepository.findByQuizIdOrderByIdAsc(intento.getQuiz().getId()))
+                .stream()
+                .filter(pregunta -> !respondidas.contains(pregunta.getId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No quedan preguntas por responder"));
     }
 
     private IntentoDTO estado(Intento intento) {
@@ -251,7 +266,7 @@ public class IntentoService {
         PreguntaAlumnoDTO actual = null;
 
         if (!finalizado && respondidas < total) {
-            Pregunta p = preguntaEnPosicion(quiz.getId(), respondidas);
+            Pregunta p = preguntaActual(intento);
             List<OpcionAlumnoDTO> opciones = new ArrayList<>(
                     opcionRepository.findByPreguntaIdOrderByIdAsc(p.getId())
                     .stream()
