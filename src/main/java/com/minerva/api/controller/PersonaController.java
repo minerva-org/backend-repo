@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import com.minerva.api.dto.CambioPasswordAdminRequestDTO;
 import com.minerva.api.dto.PersonaDatosCompletosResponseDTO;
 import com.minerva.api.dto.PersonaRequestDTO;
 import com.minerva.api.dto.PersonaResponseDTO;
@@ -115,6 +116,14 @@ public class PersonaController {
     public ResponseEntity<PersonaResponseDTO> update(@PathVariable String personaId,
             @RequestBody PersonaRequestDTO dto) {
         return ResponseEntity.ok(personaService.updatePersona(personaId, dto));
+    }
+
+    @PutMapping("/{personaId}/password")
+    public ResponseEntity<Void> cambiarPassword(@PathVariable String personaId,
+            @RequestBody CambioPasswordAdminRequestDTO request,
+            @AuthenticationPrincipal User usuario) {
+        personaService.cambiarPassword(personaId, request.getPassword(), usuario);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{personaId}")

@@ -70,7 +70,7 @@ public class RagKnowledgeService {
             throw new IllegalArgumentException(
                     "Se requiere el archivo para crear la extracción cacheada.");
         }
-        RagDtos.Ingestion ingestion = aiServiceClient.ingestDocument(file);
+        RagDtos.Ingestion ingestion = sinCaracteresNulos(aiServiceClient.ingestDocument(file));
         try {
             ExtraccionDocumento cache = new ExtraccionDocumento();
             cache.setId(cacheId(checksumSha256));
@@ -93,14 +93,33 @@ public class RagKnowledgeService {
     private RagDtos.Ingestion readCachedIngestion(
             ExtraccionDocumento cache) {
         try {
-            return objectMapper.readValue(
+            return sinCaracteresNulos(objectMapper.readValue(
                     cache.getResultadoJson(),
-                    RagDtos.Ingestion.class);
+                    RagDtos.Ingestion.class));
         } catch (JacksonException exception) {
             throw new IllegalStateException(
                     "La extracción RAG cacheada contiene JSON inválido.",
                     exception);
         }
+    }
+
+    /**
+     * PostgreSQL no admite el carácter nulo (U+0000) en columnas text ni jsonb, y
+     * algunos PDF lo traen en el texto extraído. Se elimina antes de guardar.
+     */
+    static RagDtos.Ingestion sinCaracteresNulos(RagDtos.Ingestion ingestion) {
+        if (ingestion == null || ingestion.chunks() == null) {
+            return ingestion;
+        }
+        List<RagDtos.Chunk> chunks = ingestion.chunks().stream()
+                .map(chunk -> chunk.text() == null || chunk.text().indexOf('\0') < 0
+                        ? chunk
+                        : new RagDtos.Chunk(
+                                chunk.index(),
+                                chunk.text().replace("\0", ""),
+                                chunk.embedding()))
+                .toList();
+        return new RagDtos.Ingestion(ingestion.model(), ingestion.characterCount(), chunks);
     }
 
     private ExtraccionDocumentoId cacheId(String checksumSha256) {

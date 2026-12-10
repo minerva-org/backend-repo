@@ -2,7 +2,9 @@ package com.minerva.api.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,49 @@ public class PersonaServiceImpl implements PersonaService {
                     "Se requiere el plantel solicitado.");
         }
         return plantelSolicitado;
+    }
+
+    private static final Pattern PASSWORD_SEGURA =
+            Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$");
+
+    /** Roles a los que cada rol administrador puede cambiar la contraseña, solo en su plantel. */
+    private static final Map<Roles, Set<Roles>> ROLES_PASSWORD_ADMINISTRABLE = Map.of(
+            Roles.DIRECTOR_PLANTEL, Set.of(Roles.COORDINADOR, Roles.DOCENTE, Roles.ALUMNO),
+            Roles.COORDINADOR, Set.of(Roles.DOCENTE, Roles.ALUMNO));
+
+    @Override
+    @Transactional
+    public void cambiarPassword(String personaId, String nuevaPassword, User usuario) {
+        Persona persona = personaRepository.findById(personaId)
+                .orElseThrow(() -> new EntityNotFoundException("Persona no encontrada con el id: " + personaId));
+
+        Roles rolUsuario = RolAutorizacion.obtenerRol(usuario);
+        boolean acceso = rolUsuario == Roles.DIRECTOR_GENERAL || rolUsuario == Roles.DEV
+                || rolUsuario == Roles.ADMIN;
+        if (!acceso) {
+            Set<Roles> permitidos = ROLES_PASSWORD_ADMINISTRABLE.getOrDefault(rolUsuario, Set.of());
+            Long plantelUsuario = obtenerPlantelUsuario(usuario);
+            Long plantelPersona = persona.getPlantel() != null ? persona.getPlantel().getId() : null;
+            acceso = permitidos.contains(persona.getRol())
+                    && plantelUsuario != null
+                    && plantelUsuario.equals(plantelPersona);
+        }
+        if (!acceso) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "No tienes permiso para cambiar la contraseña de esta persona.");
+        }
+
+        String password = nuevaPassword == null ? "" : nuevaPassword.trim();
+        if (!PASSWORD_SEGURA.matcher(password).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La contraseña debe tener al menos 8 caracteres, mayúsculas, minúsculas, números y caracteres especiales.");
+        }
+
+        User cuenta = userRepository.findByPersonaId(personaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "La persona no tiene una cuenta de acceso."));
+        cuenta.setPassword(passwordEncoder.encode(password));
+        userRepository.save(cuenta);
     }
 
     @Value("${app.security.default-password:Cambiar123!}")

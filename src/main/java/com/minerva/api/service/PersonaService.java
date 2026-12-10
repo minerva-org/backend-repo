@@ -51,4 +51,6 @@ public interface PersonaService {
     PersonaResponseDTO updatePersona(String personaId, PersonaRequestDTO dto);
 
     void deletePersona(String personaId);
+
+    void cambiarPassword(String personaId, String nuevaPassword, User usuario);
 }
