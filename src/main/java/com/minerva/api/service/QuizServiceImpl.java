@@ -71,7 +71,7 @@ public class QuizServiceImpl implements QuizService {
             if (grupo.getDocente() == null
                     || usuario == null
                     || usuario.getPersona() == null
-                    || !grupo.getDocente().getId().equals(usuario.getPersona().getId())) {
+                    || (!grupo.getDocente().getId().equals(usuario.getPersona().getId()) && usuario.getPersona().getRol() != Roles.COORDINADOR)) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "No tienes permiso para consultar quizzes de este grupo.");
