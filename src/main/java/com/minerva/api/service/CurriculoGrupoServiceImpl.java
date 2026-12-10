@@ -77,6 +77,9 @@ public class CurriculoGrupoServiceImpl implements CurriculoGrupoService {
     @Override
     @Transactional
     public CurriculoGrupoDTO replaceCurriculo(String grupoId, CurriculoGrupoDTO curriculo) {
+        if (grupoId != null) {
+            grupoRepository.lockById(grupoId);
+        }
         Grupo grupo = buscarGrupo(grupoId);
         if (curriculo == null) {
             throw new IllegalArgumentException("El curriculo es obligatorio");

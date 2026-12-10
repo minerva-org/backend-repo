@@ -36,6 +36,14 @@ public interface GrupoRepository extends JpaRepository<Grupo, String> {
     """)
     int desactivarActivosPorPeriodoId(@Param("periodoId") String periodoId);
 
+    /**
+     * Bloquea la fila del grupo hasta el fin de la transacción. Serializa los
+     * reemplazos del currículo: dos guardados simultáneos con unidades nuevas
+     * dejaban ambas copias activas (unidades duplicadas e intercaladas).
+     */
+    @Query(value = "SELECT id FROM grupo WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockById(@Param("id") String id);
+
     @Query("SELECT g FROM Grupo g WHERE g.id = :identifier OR LOWER(g.claveGrupo) = LOWER(:identifier)")
     Optional<Grupo> findByIdOrClaveGrupo(@Param("identifier") String identifier);
 }
